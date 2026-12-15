@@ -12,4 +12,5 @@
 - `index.html`: o painel inteiro, sem build. Fora do Claude, salva no localStorage; dentro do Claude, usa `window.claude` quando existe.
 - `ExportarCalendario.mq5`: script MQL5 que exporta o calendário econômico do MT5 (calendario_mt5.csv, separado por tab). Ainda não foi compilado num MT5 real.
 - `exportar_mt5.py`: roda no Windows do usuário, com o MetaTrader 5 aberto. Só lê dados.
+- `OFFCAL` no index.html: datas oficiais de CPI e Payroll (bls.gov) e FOMC (federalreserve.gov), em UTC. Atualize quando o BLS publicar novas datas (a de CPI de janeiro de 2027 ainda faltava em 15/12/2026).
 - Nunca coloque login, senha ou token no repositório (ele é público).

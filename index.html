@@ -61,7 +61,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
       <label class="f">Tempo gráfico<select id="tf"><option>M5</option><option selected>M15</option><option>H1</option></select></label>
     </div>
   </div>
-  <p class="sm mut" style="margin:8px 0 0"><span class="tag" id="dTag">Dados simulados</span> <span id="dTxt">Preços e agenda simulados. Seu diário, setups e regras são reais e ficam salvos.</span> <span id="mode"></span></p>
+  <p class="sm mut" style="margin:8px 0 0"><span class="tag" id="dTag">Dados simulados</span> <span id="dTxt">Preços simulados. A agenda de notícias é real (BLS e Fed). Seu diário, setups e regras são reais e ficam salvos.</span> <span id="mode"></span></p>
  </div>
 </header>
 <nav class="w"><div class="tabs" id="tabs"></div></nav>
@@ -567,7 +567,7 @@ function evalSetup(h){const r=bt({fam:'lead',...h});return{r,mr:met(r.tr.filter(
 
 /* ---------- OPERAR ---------- */
 let CAL=[];
-function mkCal(){const now=Date.now();CAL=[[85,'Emprego americano (Payroll)','Alta'],[60*26,'Discurso de dirigente do Fed','Média'],[60*50,'Inflação americana (CPI)','Alta'],[60*120,'Decisão de juros do Fed','Alta']].map(c=>({t:now+c[0]*6e4,n:c[1],imp:c[2]}))}
+function mkCal(){CAL=upcoming()}
 function minsToEvent(){const n=CAL.filter(c=>c.imp==='Alta').map(c=>(c.t-Date.now())/6e4).filter(m=>m>-15);return n.length?Math.min(...n):Infinity}
 const hm=m=>m<60?`${Math.round(m)} min`:`${Math.floor(m/60)}h${String(Math.round(m%60)).padStart(2,'0')}`;
 function semaforo(){const i=D.N-1,vr=volRatio(i),me=minsToEvent();let reg=REG[i];if(me<=60)reg='véspera de notícia';S.regNow=reg;
@@ -840,7 +840,22 @@ function sprProfile(m){const by=Array.from({length:24},()=>[]),all=[],p=10**-(m.
  const med=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]},M=med(all);if(!(M>0))return null;
  return{base:M,mult:by.map(a=>{const v=med(a)/M;return isFinite(v)?Math.min(5,Math.max(.3,v)):1})}}
 let CALR=null;
-function realExtras(){D.sprH=S.sprNext?S.sprNext.mult:(D.sprH||null);S.sprNext=null;if(!CALR){D.ev=[];CAL=[];return}
+/* Calendário oficial: BLS (CPI, Employment Situation) e Federal Reserve (FOMC). Horários em UTC. */
+const OFFCAL=[['2026-01-28T19:00','FOMC'],['2026-02-11T13:30','Payroll'],['2026-02-13T13:30','CPI'],['2026-03-06T13:30','Payroll'],['2026-03-11T12:30','CPI'],['2026-03-18T18:00','FOMC'],['2026-04-03T12:30','Payroll'],['2026-04-10T12:30','CPI'],['2026-04-29T18:00','FOMC'],['2026-05-08T12:30','Payroll'],['2026-05-12T12:30','CPI'],['2026-06-05T12:30','Payroll'],['2026-06-10T12:30','CPI'],['2026-06-17T18:00','FOMC'],['2026-07-02T12:30','Payroll'],['2026-07-14T12:30','CPI'],['2026-07-29T18:00','FOMC'],['2026-08-07T12:30','Payroll'],['2026-08-12T12:30','CPI'],['2026-09-04T12:30','Payroll'],['2026-09-11T12:30','CPI'],['2026-09-16T18:00','FOMC'],['2026-10-02T12:30','Payroll'],['2026-10-14T12:30','CPI'],['2026-10-28T18:00','FOMC'],['2026-11-06T13:30','Payroll'],['2026-11-10T13:30','CPI'],['2026-12-04T13:30','Payroll'],['2026-12-09T19:00','FOMC'],['2026-12-10T13:30','CPI'],['2027-01-08T13:30','Payroll'],['2027-01-27T19:00','FOMC'],['2027-03-17T18:00','FOMC']];
+const OFFN={CPI:'Inflação americana (CPI)',Payroll:'Emprego americano (Payroll)',FOMC:'Decisão de juros do Fed'};
+const offEvents=()=>OFFCAL.map(([t,ty])=>({gmt:Date.parse(t+':00Z'),type:ty,n:OFFN[ty]}));
+const upcoming=()=>offEvents().filter(e=>e.gmt>Date.now()-15*6e4).slice(0,5).map(e=>({t:e.gmt,n:e.n,imp:'Alta'}));
+function fitOff(evs){const nv=D.times.map(s=>Date.parse(String(s).slice(0,19)+'Z')),step=TF[S.tf]*6e4,a=D.ret.map(Math.abs),srt=[...a].sort((x,y)=>x-y),med=srt[srt.length>>1]||1e-9;
+ const idx=ms=>{if(ms<nv[0]||ms>=nv[nv.length-1]+step)return -1;let lo=0,hi=nv.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(nv[m]<=ms)lo=m;else hi=m-1}return ms-nv[lo]<step?lo:-1};
+ const score=(l,off)=>{let s=0,n=0;for(const e of l){const i=idx(e.gmt+off);if(i<0)continue;s+=Math.max(a[i],a[i+1]||0)/med;n++}return n>=3?s/n:0};
+ const best=l=>{let b={off:0,v:0};for(let h=-12;h<=14;h++){const o=h*36e5,v=score(l,o);if(v>b.v)b={off:o,v}}return b};
+ const dst=e=>{const y=new Date(e.gmt).getUTCFullYear(),ns=(m,n)=>{const x=new Date(Date.UTC(y,m,1)).getUTCDay();return Date.UTC(y,m,1+(7-x)%7+7*(n-1))};return e.gmt>=ns(2,2)&&e.gmt<ns(10,1)};
+ const all=best(evs),ba=best(evs.filter(dst)),bb=best(evs.filter(e=>!dst(e)));
+ return{idx,all,offOf:e=>{const b=dst(e)?ba:bb;return b.v>2?b.off:all.off}}}
+function realExtras(){D.sprH=S.sprNext?S.sprNext.mult:(D.sprH||null);S.sprNext=null;
+ if(!CALR){const evs=offEvents(),f=fitOff(evs),ev=[];for(const e of evs){const i=f.idx(e.gmt+f.offOf(e));if(i>=0&&(!ev.length||ev[ev.length-1].i!==i))ev.push({i,type:e.type,n:e.n})}
+  D.ev=ev;CAL=upcoming();const h=f.all.off/36e5;S.calInfo=`Notícias reais do calendário oficial (BLS e Fed): ${ev.length} no período. Fuso da corretora estimado pelas próprias notícias: UTC${h<0?'−':'+'}${Math.abs(h)}${f.all.v<2?' (estimativa fraca: confira)':''}.`;return}
+ S.calInfo='';
  const tms=D.tms||(D.tms=D.times.map(Date.parse)),stepMs=TF[S.tf]*6e4,ev=[];
  for(const e of CALR){if(e.cur!=='USD'||e.imp<3)continue;const ts=Date.parse(e.srv);if(!(ts>=tms[0]&&ts<=tms[D.N-1]))continue;let lo=0,hi=D.N-1;while(lo<hi){const m=(lo+hi)>>1;if(tms[m]<ts)lo=m+1;else hi=m}if(tms[lo]-ts<stepMs&&(!ev.length||ev[ev.length-1].i!==lo))ev.push({i:lo,type:evType(e.n),n:e.n})}
  D.ev=ev;CAL=CALR.filter(e=>isFinite(e.gmt)&&e.gmt>Date.now()-15*6e4&&e.imp>=2&&(e.cur==='USD'||e.cur==='EUR')).sort((a,b)=>a.gmt-b.gmt).slice(0,6).map(e=>({t:e.gmt,n:`${e.cur} · ${e.n}`,imp:e.imp>=3?'Alta':'Média'}))}
@@ -958,8 +973,8 @@ $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('k
 /* ---------- carga e eventos ---------- */
 function dataUI(){const r=S.custom&&D.times,d=s=>{const x=new Date(s);return isNaN(x)?'':x.toLocaleDateString('pt-BR')+' '+x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
  $('dTag').textContent=r?'Preços reais do MT5':'Dados simulados';
- const fl=[];if(!CALR)fl.push('sem notícias (carregue o calendario_mt5.csv)');else if(!CAL.length)fl.push('calendário sem agenda futura: exporte de novo');if(!D.sprH)fl.push('custo por horário estimado');
- $('dTxt').textContent=r?`Preços reais de ${d(D.times[0])} a ${d(D.times[D.N-1])} (horário da corretora).${CALR?` Notícias reais do MT5: ${D.ev.length} de alto impacto nos EUA no período.`:''}${D.sprH?' Spread real por horário.':''}${S.syn?' '+S.syn+'.':''}${fl.length?' Falta: '+fl.join('; ')+'.':''} Não é ao vivo: para atualizar, exporte de novo. Seu diário, setups e regras ficam salvos.`:'Preços e agenda simulados. Seu diário, setups e regras são reais e ficam salvos.';
+ const fl=[];if(CALR&&!CAL.length)fl.push('calendário sem agenda futura: exporte de novo');if(!D.sprH)fl.push('custo por horário estimado');
+ $('dTxt').textContent=r?`Preços reais de ${d(D.times[0])} a ${d(D.times[D.N-1])} (horário da corretora).${CALR?` Notícias reais do MT5: ${D.ev.length} de alto impacto nos EUA no período.`:' '+(S.calInfo||'')}${D.sprH?' Spread real por horário.':''}${S.syn?' '+S.syn+'.':''}${fl.length?' Falta: '+fl.join('; ')+'.':''} Não é ao vivo: para atualizar, exporte de novo. Seu diário, setups e regras ficam salvos.`:'Preços simulados. A agenda de notícias é real (BLS e Fed). Seu diário, setups e regras são reais e ficam salvos.';
  $('sprH').textContent=r&&D.sprH?'Spread real por hora, em relação à média':'Diferença entre compra e venda por hora (exemplo)';$('sprT').textContent=r&&D.sprH?'Do spread registrado nas barras do MT5 (pode ser o menor da barra, e por isso subestimar). É o mesmo perfil usado nos testes.':'Simulado, e é o mesmo perfil usado nos testes. Ao carregar os arquivos do MT5, vem do spread real da corretora.'}
 function load(){if(!S.custom){D=gen(S.asset,S.tf);mkCal()}dataUI();clock();REG=regimes();rows=table();if(!D.drv[S.drv])S.drv=(rows[0]||{}).s;
  const top=rows.find(r=>r.lag>0&&r.sig);if(top&&!S.keep){S.drv=top.s;$('lag').value=top.lag}S.keep=false;

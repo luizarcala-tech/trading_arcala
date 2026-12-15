@@ -20,6 +20,14 @@ A Mesa está no ar em https://luizarcala-tech.github.io/trading_arcala/ e aceita
 - **Preços:** no MT5, *Exibir → Símbolos* (Ctrl+U), aba *Barras*. Escolha o ativo e o tempo gráfico (M5, M15 ou H1), clique em *Solicitar* e depois em *Exportar*. Repita para o ativo principal e cada ativo-guia. Na Mesa, em "Testar com seus próprios dados", selecione todos os arquivos de uma vez, confira o ativo principal e clique em *Montar*.
 - **Suas ordens:** na *Caixa de Ferramentas*, aba *Histórico*, botão direito, *Relatório*, salvar em HTML. Na Mesa: *Aprender → Importar minhas ordens*.
 
+- **Notícias reais (calendário do MT5):** use o script `ExportarCalendario.mq5`, que não precisa de Python.
+  1. No MT5: *Arquivo → Abrir pasta de dados → MQL5 → Scripts*. Copie o `ExportarCalendario.mq5` para lá.
+  2. Abra o MetaEditor (F4), abra o arquivo e clique em *Compilar* (F7).
+  3. No MT5, painel *Navegador → Scripts*, arraste *ExportarCalendario* para qualquer gráfico e clique em OK.
+  4. O `calendario_mt5.csv` aparece em *Arquivo → Abrir pasta de dados → MQL5 → Files*. Selecione-o na Mesa junto com os arquivos de preços.
+- **DXY:** se a corretora não tiver o índice do dólar, exporte EURUSD, USDJPY, GBPUSD, USDCAD e USDCHF (e USDSEK, se houver). A Mesa calcula o DXY pela fórmula da ICE.
+- Tudo o que foi carregado fica guardado no navegador e volta sozinho ao abrir a página.
+
 Os nomes dos menus podem variar um pouco conforme a versão e o idioma do MT5.
 
 O caminho com Python, abaixo, continua valendo para quem quiser automatizar.

@@ -203,7 +203,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
         <label class="f">Entrada<select id="modo"><option value="1">A favor do rompimento</option><option value="-1">Contra o rompimento</option></select></label>
       </span>
       <span class="pg" data-f="evento">
-        <label class="f">Notícia<select id="tipo"><option value="todos">Todas de alto impacto</option><option value="CPI">Inflação (CPI)</option><option value="Payroll">Emprego (Payroll)</option><option value="FOMC">Fed (FOMC)</option></select></label>
+        <label class="f">Notícia<select id="tipo"><option value="todos">Todas de alto impacto</option><option value="CPI">Inflação (CPI)</option><option value="Payroll">Emprego (Payroll)</option><option value="FOMC">Fed (FOMC)</option><option value="Outra">Outras de alto impacto</option></select></label>
         <label class="f">Entrar <output id="jO"></output> barra(s) depois<input type="range" id="j" min="1" max="5" value="1"></label>
         <label class="f">Direção<select id="modoE"><option value="1">Mesma do primeiro movimento</option><option value="-1">Contra o primeiro movimento</option></select></label>
       </span>
@@ -274,7 +274,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 <section class="w">
   <h2>Quanto custa operar</h2>
   <div class="two">
-    <div><h3>Diferença entre compra e venda por hora (exemplo)</h3><svg id="spr"></svg><p class="sm mut">Simulado, e é o mesmo perfil usado nos testes. Conectado ao MT5, vem dos preços da corretora.</p></div>
+    <div><h3 id="sprH">Diferença entre compra e venda por hora (exemplo)</h3><svg id="spr"></svg><p class="sm mut" id="sprT">Simulado, e é o mesmo perfil usado nos testes. Ao carregar os arquivos do MT5, vem do spread real da corretora.</p></div>
     <div><h3>Diferença entre o preço planejado e o executado</h3><div id="slip"></div></div>
   </div>
 </section>
@@ -366,6 +366,9 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 <section class="w">
   <details><summary class="sm">Testar com seus próprios dados (CSV do MT5)</summary>
     <p class="sm mut"><b>Sem Python:</b> no MT5, abra Exibir → Símbolos (Ctrl+U), aba Barras. Escolha o ativo e o tempo gráfico (M5, M15 ou H1), clique em Solicitar e depois em Exportar. Faça isso para o ativo principal e para cada ativo-guia, e selecione todos os arquivos aqui de uma vez. A mesa alinha os horários sozinha.</p>
+    <p class="sm mut"><b>Notícias reais:</b> rode o script ExportarCalendario.mq5 no MT5 (instruções no README do repositório) e selecione o calendario_mt5.csv junto com os outros arquivos, ou sozinho depois.</p>
+    <p class="sm mut"><b>DXY:</b> se você enviar EURUSD, USDJPY, GBPUSD, USDCAD e USDCHF (e USDSEK, se houver), a mesa calcula o índice do dólar pela fórmula oficial da ICE.</p>
+    <p class="sm mut">Os dados carregados ficam guardados neste navegador e voltam sozinhos ao abrir a página. <button id="csvClr" type="button">Voltar aos dados simulados</button></p>
     <p class="sm mut">Também aceita o arquivo único do script exportar_mt5.py: primeira coluna data/hora, segunda o ativo principal, demais os ativos-guia.</p>
     <p><input type="file" id="csvF" multiple accept=".csv,.txt,text/csv,text/plain"></p>
     <p id="csvPick" class="sm" hidden><label>Ativo principal <select id="csvMain"></select></label> <button id="csvGo" type="button">Montar com estes arquivos</button></p>
@@ -392,7 +395,7 @@ const T={XAUUSD:{base:3000,vol:.0013,dp:2,rel:{DXY:[2,-.34,.35],RY10:[3,-.24,1.1
  USDJPY:{base:150,vol:.0006,dp:3,rel:{US10Y:[1,.33,.5],VIX:[3,-.18,1.2],DXY:[0,.45,1]}},
  GBPUSD:{base:1.27,vol:.0006,dp:5,rel:{EURUSD:[0,.6,1],DXY:[3,-.2,.3]}},
  XAGUSD:{base:35,vol:.002,dp:3,rel:{XAUUSD:[1,.38,.6],WTI:[2,.15,1],DXY:[0,-.3,1]}}};
-const EVT={CPI:{c:.4,n:'a inflação americana (CPI)'},Payroll:{c:-.35,n:'o emprego americano (Payroll)'},FOMC:{c:.1,n:'a decisão do Fed'}};
+const EVT={CPI:{c:.4,n:'a inflação americana (CPI)'},Payroll:{c:-.35,n:'o emprego americano (Payroll)'},FOMC:{c:.1,n:'a decisão do Fed'},Outra:{c:0,n:'outra notícia de alto impacto'}};
 const GL={
  selo:['Selo de evidência','Resume, numa palavra, o quanto um setup provou que funciona. Forte exige as 4 condições: pelo menos 50 trades em dados que o modelo nunca viu, resultado médio positivo nesses dados, passar no teste do acaso e passar no desconto por tentativas.','Moderada: 30+ trades novos, resultado positivo e teste do acaso com p < 0,10. Fraca: 30+ trades e resultado positivo, sem passar nos testes. Sem evidência: o resto.'],
  r:['R: unidade de risco','1 R é o valor que você aceita perder em um trade, definido nas suas regras (capital × risco por trade). Ganhar 1,5 R significa ganhar uma vez e meia o que arriscou.','Medir em R permite comparar trades de tamanhos diferentes. A mesa mostra R$ primeiro e R entre parênteses.'],
@@ -444,7 +447,7 @@ function gen(asset,tf){const N=3000,seed=({M5:11,M15:23,H1:37})[tf]+Object.keys(
  const A=T[asset],rel=A.rel;let bs=0;for(const k in rel)if(z[k])bs+=rel[k][1]**2;const ne=Math.sqrt(Math.max(.1,1-bs));
  const ret=new Array(N).fill(0),ev=[];
  for(let t=0;t<N;t++){let x=ne*g();const p=t/N;for(const k in rel){if(!z[k])continue;const[l,b,end]=rel[k];const s=p<.55?1:1+(end-1)*(p-.55)/.45;if(t-l>=0)x+=b*s*z[k][t-l]}ret[t]=x*A.vol*vm[t]}
- let next=120+Math.floor(r()*80),ty=0;const types=Object.keys(EVT);
+ let next=120+Math.floor(r()*80),ty=0;const types=Object.keys(EVT).slice(0,3);
  while(next<N-40){const typ=types[ty++%3],sh=(g()>0?1:-1)*(3+2*r())*A.vol*vm[next];ret[next]+=sh;for(let j=1;j<=12;j++)ret[next+j]+=EVT[typ].c*sh/12;ev.push({i:next,type:typ});next+=150+Math.floor(r()*90)}
  return build(ret,drv,ev,A.base,A.dp,r)}
 function build(ret,drv,ev,base,dp,r,times,ohlc){const N=ret.length,C=[],H=[],L=[],O=[];let p=base;r=r||rng(5);
@@ -458,7 +461,7 @@ function regimes(){const N=D.N,out=new Array(N).fill('mercado lateral'),evs=new 
  for(let i=40;i<N;i++){let s=0;for(let j=i-29;j<=i;j++)s+=Math.abs(D.C[j]-D.C[j-1]);const er=Math.abs(D.C[i]-D.C[i-30])/(s||1),vr=volRatio(i);
   out[i]=evs.has(i)?'véspera de notícia':vr>1.35?'volatilidade alta':er>.3?'mercado em tendência':'mercado lateral'}return out}
 function volRatio(i){const a0=Math.max(0,i-500);return D.ATR[i]/((D.cs[i+1]-D.cs[a0])/(i+1-a0))}
-const costMult=h=>(h>=4&&h<=13)?.7:(h>=19||h<=1)?1.8:1;
+const costMult=h=>S.custom&&D&&D.sprH?D.sprH[h]:(h>=4&&h<=13)?.7:(h>=19||h<=1)?1.8:1;
 
 /* ---------- estatística ---------- */
 function corr(x,y,lag,a,b){let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;
@@ -646,7 +649,7 @@ function registrar(){const p=plan();if(kill().block){$('pMsg').textContent='Bloq
  const h=ST.hipoteses.find(x=>x.id===p.setupId);
  save('diario',{id:uid(),ts:Date.now(),asset:S.asset,tf:S.tf,setupId:p.setupId,setup:h?hName(h):'Fora de setup',side:p.side,en:p.en,st:p.st,tg:p.tg,lot:p.lot,conf:p.conf,tese:p.tese,adv:advLast,dec:S.dec,regime:S.regNow,flags,status:'aberto'});
  $('pMsg').textContent='Registrado. Depois de sair do trade, feche-o na aba Aprender.';$('pTese').value='';advLast=null;$('adv').textContent='O Claude lê os dados deste momento e monta o melhor argumento contra o trade.';tabs()}
-function calUI(){$('cal').innerHTML=CAL.map(c=>{const m=(c.t-Date.now())/6e4,d=new Date(c.t);return `<div><b>${esc(c.n)}</b><br><span class="sm mut">${d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · impacto ${c.imp.toLowerCase()}${m<180?` · em ${hm(m)}`:''}</span></div>`}).join('')}
+function calUI(){if(!CAL.length){$('cal').innerHTML='<p class="sm mut">Sem agenda. Carregue o calendario_mt5.csv exportado pelo MT5 (ver "Testar com seus próprios dados", no fim da página).</p>';return}$('cal').innerHTML=CAL.map(c=>{const m=(c.t-Date.now())/6e4,d=new Date(c.t);return `<div><b>${esc(c.n)}</b><br><span class="sm mut">${d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · impacto ${c.imp.toLowerCase()}${m<180?` · em ${hm(m)}`:''}</span></div>`}).join('')}
 async function newsAI(search){const box=$('news'),lines=$('nPaste').value.split('\n').map(s=>s.trim()).filter(Boolean);
  if(!search&&!lines.length){box.textContent='Cole ao menos uma manchete.';return}box.textContent=search?'Buscando e classificando…':'Classificando…';
  try{const sm=window.claude&&await claude.use('sample');if(!sm)throw{code:'none'};const lim=await sm.limits();if(search&&!lim.webSearch)throw{code:'nosearch'};
@@ -816,11 +819,38 @@ async function readTxt(f){const b=new Uint8Array(await f.arrayBuffer());
  return new TextDecoder('utf-8').decode(b).replace(/^\uFEFF/,'')}
 function parseMT5Bars(text,name){const L=text.trim().split(/\r?\n/).filter(Boolean);if(L.length<2)return null;const hd0=L[0];if(!/<CLOSE>/i.test(hd0))return null;
  const sep=hd0.includes('\t')?'\t':hd0.includes(';')?';':',',hd=hd0.split(sep).map(s=>s.trim().replace(/[<>]/g,'').toUpperCase()),ix=k=>hd.indexOf(k);
- const iD=ix('DATE'),iT=ix('TIME'),iO=ix('OPEN'),iH=ix('HIGH'),iL=ix('LOW'),iC=ix('CLOSE');if(iD<0||iC<0)throw new Error(name+': não achei as colunas DATE e CLOSE.');
+ const iD=ix('DATE'),iT=ix('TIME'),iO=ix('OPEN'),iH=ix('HIGH'),iL=ix('LOW'),iC=ix('CLOSE'),iS=ix('SPREAD');let dg=0;if(iD<0||iC<0)throw new Error(name+': não achei as colunas DATE e CLOSE.');
  const bars=new Map();for(const l of L.slice(1)){const c=l.split(sep);const d=String(c[iD]||'').trim().replace(/\./g,'-'),t=iT>=0?String(c[iT]||'').trim():'00:00:00';if(!d)continue;
-  const k=d+'T'+(t.length===5?t+':00':t),cl=num(c[iC]);if(!isFinite(cl))continue;bars.set(k,{o:iO>=0?num(c[iO]):cl,h:iH>=0?num(c[iH]):cl,l:iL>=0?num(c[iL]):cl,c:cl})}
+  const k=d+'T'+(t.length===5?t+':00':t),cl=num(c[iC]);if(!isFinite(cl))continue;if(bars.size<200){const q=String(c[iC]).trim().split('.')[1];if(q&&q.length>dg)dg=q.length}
+  bars.set(k,{o:iO>=0?num(c[iO]):cl,h:iH>=0?num(c[iH]):cl,l:iL>=0?num(c[iL]):cl,c:cl,s:iS>=0?num(c[iS]):NaN})}
  const base=name.replace(/\.[^.]*$/,''),parts=base.split('_'),sym=(parts[0]||base).trim(),tf=(parts.find(x=>/^(M\d+|H\d+|D1|W1|MN1?)$/i.test(x))||'').toUpperCase();
- return{sym,tf,bars}}
+ return{sym,tf,bars,dg}}
+function parseCalendar(text){const L=text.trim().split(/\r?\n/).filter(Boolean);if(L.length<1)return null;const hd=L[0].split('\t').map(s=>s.trim().toLowerCase());
+ if(!hd.includes('currency')||!hd.includes('importance')||!hd.includes('event'))return null;const ix=k=>hd.indexOf(k),out=[];
+ for(const l of L.slice(1)){const c=l.split('\t');const ts=String(c[ix('time')]||'').trim(),tg=String(c[ix('time_gmt')]||'').trim();if(!ts)continue;
+  out.push({srv:ts.replace(/\./g,'-').replace(' ','T'),gmt:tg?Date.parse(tg.replace(/\./g,'-').replace(' ','T')+'Z'):NaN,cur:String(c[ix('currency')]||'').trim(),imp:+c[ix('importance')]||0,n:String(c[ix('event')]||'').trim(),a:c[ix('actual')]||'',f:c[ix('forecast')]||'',pv:c[ix('previous')]||''})}
+ return out}
+const evType=n=>/CPI|Consumer Price|Pre[çc]os? ao Consumidor|IPC\b/i.test(n)?'CPI':/Non-?Farm|Payroll|N[ãa]o[- ]Agr[íi]col|Folha de Pagamento/i.test(n)?'Payroll':/FOMC|Fed(eral)? (Funds|Interest)|Juros.*Fed|Fed.*Juros/i.test(n)?'FOMC':'Outra';
+function dxyFrom(list){const g=k=>list.find(x=>normSym(x.sym)===k),E=g('EURUSD'),J=g('USDJPY'),G=g('GBPUSD'),Cd=g('USDCAD'),Ch=g('USDCHF'),Se=g('USDSEK');
+ if(!E||!J||!G||!Cd||!Ch||list.some(x=>normSym(x.sym)==='DXY'||normSym(x.sym)==='USDX'))return null;const parts=[[E,-.576],[J,.136],[G,-.119],[Cd,.091],[Ch,.036]];if(Se)parts.push([Se,.042]);
+ const bars=new Map();for(const k of E.bars.keys()){let v=50.14348112,ok=true;for(const [s,w] of parts){const b=s.bars.get(k);if(!b){ok=false;break}v*=b.c**w}if(ok)bars.set(k,{o:v,h:v,l:v,c:v,s:NaN})}
+ return{sym:Se?'DXY':'DXY~',tf:E.tf,bars,dg:3,synth:Se?'calculado (fórmula ICE)':'calculado sem a coroa sueca (aproximado)'}}
+function sprProfile(m){const by=Array.from({length:24},()=>[]),all=[],p=10**-(m.dg||2);
+ for(const [k,b] of m.bars){if(!isFinite(b.s)||!(b.c>0))continue;const v=b.s*p/b.c*1e4,h=new Date(k).getHours();by[h].push(v);all.push(v)}
+ const med=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]},M=med(all);if(!(M>0))return null;
+ return{base:M,mult:by.map(a=>{const v=med(a)/M;return isFinite(v)?Math.min(5,Math.max(.3,v)):1})}}
+let CALR=null;
+function realExtras(){D.sprH=S.sprNext?S.sprNext.mult:(D.sprH||null);S.sprNext=null;if(!CALR){D.ev=[];CAL=[];return}
+ const tms=D.tms||(D.tms=D.times.map(Date.parse)),stepMs=TF[S.tf]*6e4,ev=[];
+ for(const e of CALR){if(e.cur!=='USD'||e.imp<3)continue;const ts=Date.parse(e.srv);if(!(ts>=tms[0]&&ts<=tms[D.N-1]))continue;let lo=0,hi=D.N-1;while(lo<hi){const m=(lo+hi)>>1;if(tms[m]<ts)lo=m+1;else hi=m}if(tms[lo]-ts<stepMs&&(!ev.length||ev[ev.length-1].i!==lo))ev.push({i:lo,type:evType(e.n),n:e.n})}
+ D.ev=ev;CAL=CALR.filter(e=>isFinite(e.gmt)&&e.gmt>Date.now()-15*6e4&&e.imp>=2&&(e.cur==='USD'||e.cur==='EUR')).sort((a,b)=>a.gmt-b.gmt).slice(0,6).map(e=>({t:e.gmt,n:`${e.cur} · ${e.n}`,imp:e.imp>=3?'Alta':'Média'}))}
+const IDB={open(){return new Promise((ok,no)=>{try{const r=indexedDB.open('mesa',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}})},
+ async set(k,v){try{const db=await this.open();await new Promise((ok,no)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}catch(e){}},
+ async get(k){try{const db=await this.open();return await new Promise((ok,no)=>{const r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch(e){return null}},
+ async del(k){try{const db=await this.open();await new Promise(ok=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}};
+function saveReal(){if(!S.custom)return;IDB.set('real',{csv:$('csv').value,ohlc:{O:D.O,H:D.H,L:D.L,C:D.C},sprH:D.sprH||null,cal:CALR,tf:S.tf,cost:+$('cost').value,syn:S.syn||'',at:Date.now()})}
+async function restoreReal(){const r=await IDB.get('real');if(r&&r.csv&&!S.custom){CALR=r.cal||null;S.syn=r.syn||'';if(r.tf&&TF[r.tf]){S.tf=r.tf;$('tf').value=r.tf}S.ohlcNext=r.ohlc;S.sprNext=r.sprH?{mult:r.sprH}:null;if(r.cost)$('cost').value=r.cost;$('csv').value=r.csv;S.restoring=1;$('load').click();S.restoring=0}
+ else{const c=await IDB.get('cal');if(c&&!CALR)CALR=c}}
 function parseReportHTML(text){const doc=new DOMParser().parseFromString(text,'text/html'),dt=/^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}(:\d{2})?$/,out=[];
  for(const tr of doc.querySelectorAll('tr')){const cs=[...tr.children].filter(td=>!/hidden/i.test(td.className)&&!/display:\s*none/i.test(td.getAttribute('style')||'')).map(td=>td.textContent.trim());
   if(cs.length<13||!dt.test(cs[0])||!dt.test(cs[8]))continue;const ty=cs[3].toLowerCase();if(!/^(buy|sell|compra|venda)/.test(ty))continue;
@@ -928,8 +958,10 @@ $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('k
 /* ---------- carga e eventos ---------- */
 function dataUI(){const r=S.custom&&D.times,d=s=>{const x=new Date(s);return isNaN(x)?'':x.toLocaleDateString('pt-BR')+' '+x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
  $('dTag').textContent=r?'Preços reais do MT5':'Dados simulados';
- $('dTxt').textContent=r?`Preços reais de ${d(D.times[0])} a ${d(D.times[D.N-1])} (horário da corretora), do arquivo carregado. Ainda simulados: agenda de notícias e custo por horário. Ao recarregar a página, volta aos dados simulados. Seu diário, setups e regras ficam salvos.`:'Preços e agenda simulados. Seu diário, setups e regras são reais e ficam salvos.'}
-function load(){if(!S.custom)D=gen(S.asset,S.tf);dataUI();clock();REG=regimes();rows=table();if(!D.drv[S.drv])S.drv=(rows[0]||{}).s;
+ const fl=[];if(!CALR)fl.push('sem notícias (carregue o calendario_mt5.csv)');else if(!CAL.length)fl.push('calendário sem agenda futura: exporte de novo');if(!D.sprH)fl.push('custo por horário estimado');
+ $('dTxt').textContent=r?`Preços reais de ${d(D.times[0])} a ${d(D.times[D.N-1])} (horário da corretora).${CALR?` Notícias reais do MT5: ${D.ev.length} de alto impacto nos EUA no período.`:''}${D.sprH?' Spread real por horário.':''}${S.syn?' '+S.syn+'.':''}${fl.length?' Falta: '+fl.join('; ')+'.':''} Não é ao vivo: para atualizar, exporte de novo. Seu diário, setups e regras ficam salvos.`:'Preços e agenda simulados. Seu diário, setups e regras são reais e ficam salvos.';
+ $('sprH').textContent=r&&D.sprH?'Spread real por hora, em relação à média':'Diferença entre compra e venda por hora (exemplo)';$('sprT').textContent=r&&D.sprH?'Do spread registrado nas barras do MT5 (pode ser o menor da barra, e por isso subestimar). É o mesmo perfil usado nos testes.':'Simulado, e é o mesmo perfil usado nos testes. Ao carregar os arquivos do MT5, vem do spread real da corretora.'}
+function load(){if(!S.custom){D=gen(S.asset,S.tf);mkCal()}dataUI();clock();REG=regimes();rows=table();if(!D.drv[S.drv])S.drv=(rows[0]||{}).s;
  const top=rows.find(r=>r.lag>0&&r.sig);if(top&&!S.keep){S.drv=top.s;$('lag').value=top.lag}S.keep=false;
  $('ttl').innerHTML=`${esc(S.asset)} <b>·</b>`;$('sub').textContent=cap1(bare(S.asset))+' · '+S.tf;$('drv').innerHTML=Object.keys(D.drv).map(s=>`<option value="${esc(s)}"${s===S.drv?' selected':''}>${esc(s)} · ${esc(bare(s))}</option>`).join('');
  RP.s=0;$('pEn').value='';S.pTouched=0;semaforo();refresh()}
@@ -964,13 +996,16 @@ $('lzAI').onclick=lessonsAI;
 $('rNew').onclick=rNew;$('rBuy').onclick=()=>rEnter(1);$('rSell').onclick=()=>rEnter(-1);$('rNext').onclick=()=>rStep(1);$('rFf').onclick=()=>rStep(5);
 let MT5F=[];
 $('csvF').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('csvPick').hidden=true;
- try{const txt=await Promise.all(fs.map(readTxt)),nat=[];for(let i=0;i<fs.length;i++){const r=parseMT5Bars(txt[i],fs[i].name);if(r)nat.push(r)}
-  if(!nat.length){$('csv').value=txt[0];$('load').click();return}
+ try{const txt=await Promise.all(fs.map(readTxt)),nat=[],rest=[];let cal=null;for(let i=0;i<fs.length;i++){const k=parseCalendar(txt[i]);if(k){cal=k;continue}const r=parseMT5Bars(txt[i],fs[i].name);if(r)nat.push(r);else rest.push(txt[i])}
+  if(cal){CALR=cal;IDB.set('cal',cal)}
+  if(!nat.length){if(rest.length){$('csv').value=rest[0];$('load').click();return}
+   if(cal){if(S.custom){realExtras();load();saveReal()}$('csvMsg').textContent=`Calendário carregado: ${cal.length} notícias${S.custom?`, ${D.ev.length} de alto impacto nos EUA dentro do período dos preços`:'. Agora carregue os arquivos de preços'}.`;return}}
+  const dx=dxyFrom(nat);if(dx&&dx.bars.size)nat.push(dx);
   if(nat.length<2)throw new Error('Recebi só um arquivo de barras ('+nat[0].sym+'). Envie também os ativos-guia, todos juntos.');
   const tfs=new Set(nat.map(x=>x.tf).filter(Boolean));if(tfs.size>1)throw new Error('Os arquivos têm tempos gráficos diferentes ('+[...tfs].join(', ')+'). Exporte todos no mesmo.');
   MT5F=nat;const want=normSym(S.asset),def=(nat.find(x=>normSym(x.sym)===want)||nat.find(x=>/XAU/i.test(x.sym))||nat[0]).sym;
   $('csvMain').innerHTML=nat.map(x=>`<option${x.sym===def?' selected':''}>${esc(x.sym)}</option>`).join('');$('csvPick').hidden=false;
-  $('csvMsg').textContent=`${nat.length} arquivos do MT5 lidos. Confira o ativo principal e clique em Montar.`}catch(err){$('csvMsg').textContent=err.message}};
+  $('csvMsg').textContent=`${nat.length-(dx?1:0)} arquivos do MT5 lidos${dx?`, mais o DXY ${dx.synth}`:''}${cal?`, e o calendário com ${cal.length} notícias`:''}. Confira o ativo principal e clique em Montar.`}catch(err){$('csvMsg').textContent=err.message}};
 $('csvGo').onclick=()=>{try{const main=MT5F.find(x=>x.sym===$('csvMain').value),mk=[...main.bars.keys()],out=[];
   const cov=g=>{let n=0;for(const k of mk)if(g.bars.has(k))n++;return n/mk.length};
   const guias=MT5F.filter(x=>x!==main).filter(g=>{const v=cov(g);if(v<.6){out.push(`${g.sym} (cobre ${Math.round(v*100)}% dos horários de ${main.sym})`);return false}return true});
@@ -978,6 +1013,7 @@ $('csvGo').onclick=()=>{try{const main=MT5F.find(x=>x.sym===$('csvMain').value),
   let keys=mk.filter(k=>guias.every(g=>g.bars.has(k))).sort();
   if(keys.length<300)throw new Error(`Só ${keys.length} horários em comum entre os arquivos. Exporte mais barras ou troque um guia que negocia em outro horário.`);
   const tf=main.tf;if(tf&&TF[tf]){S.tf=tf;$('tf').value=tf}
+  const sp=sprProfile(main);S.sprNext=sp;if(sp)$('cost').value=Math.max(+$('cost').value||0,Math.round(sp.base*2)/2);const dxg=guias.find(g=>g.synth);S.syn=dxg?`DXY ${dxg.synth}`:'';
   S.ohlcNext={O:keys.map(k=>main.bars.get(k).o),H:keys.map(k=>main.bars.get(k).h),L:keys.map(k=>main.bars.get(k).l),C:keys.map(k=>main.bars.get(k).c)};
   $('csv').value=['time,'+[main,...guias].map(x=>x.sym).join(',')].concat(keys.map(k=>k+','+[main,...guias].map(x=>x.bars.get(k).c).join(','))).join('\n');
   $('load').click();if(out.length)$('csvMsg').textContent+=' Deixei de fora: '+out.join('; ')+'. Para usar, exporte com o mesmo período e horário do ativo principal.';if(tf&&!TF[tf])$('csvMsg').textContent+=` Atenção: a mesa foi calibrada para M5, M15 e H1, e o arquivo é ${tf}.`;$('csvPick').hidden=true}catch(err){$('csvMsg').textContent=err.message}};
@@ -985,11 +1021,12 @@ $('load').onclick=()=>{try{const lines=$('csv').value.trim().split(/\r?\n/).filt
   if(hd.length<3||lines.length<300)throw new Error('Preciso de pelo menos 3 colunas e 300 linhas.');
   const cols=hd.map(()=>[]);for(const l of lines.slice(1)){const c=l.split(sep);hd.forEach((_,i)=>cols[i].push(i?parseFloat(String(c[i]).replace(',','.')):c[i]))}
   const rt=a=>a.map((v,i)=>i&&a[i-1]?v/a[i-1]-1:0),drv={};hd.slice(2).forEach((h,i)=>drv[h]=rt(cols[i+2]));const C=cols[1];if(C.some(x=>!isFinite(x)))throw new Error('A segunda coluna tem valores não numéricos.');
-  const oh=S.ohlcNext;S.ohlcNext=null;D=build(rt(C),drv,[],C[0],C[0]<10?5:2,null,cols[0].map(s=>String(s).replace(' ','T')),oh);S.custom=1;S.asset=hd[1];S.drv=hd[2];load();$('csvMsg').textContent=`Carregado: ${C.length} linhas, ${hd.length-2} ativos-guia.`}catch(err){$('csvMsg').textContent=err.message}};
+  const oh=S.ohlcNext;S.ohlcNext=null;D=build(rt(C),drv,[],C[0],C[0]<10?5:2,null,cols[0].map(s=>String(s).replace(' ','T')),oh);S.custom=1;S.asset=hd[1];S.drv=hd[2];realExtras();load();if(!S.restoring)saveReal();$('csvMsg').textContent=`Carregado: ${C.length} linhas, ${hd.length-2} ativos-guia.`}catch(err){$('csvMsg').textContent=err.message}};
 let lw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(D&&w!==lw){lw=w;render()}});ro.observe(document.body);
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h)&&h!==S.view){S.view=h;show()}});
 {const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h))S.view=h}
-mkCal();confUI();load();show();initDB();
+mkCal();confUI();load();show();initDB();restoreReal();
+$('csvClr').onclick=()=>{IDB.del('real');IDB.del('cal');CALR=null;S.custom=null;S.syn='';$('csv').value='';$('cost').value=2;load();$('csvMsg').textContent='Voltou aos dados simulados.'};
 }
 </script>
 </body>

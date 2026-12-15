@@ -968,13 +968,16 @@ $('csvF').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!
   MT5F=nat;const want=normSym(S.asset),def=(nat.find(x=>normSym(x.sym)===want)||nat.find(x=>/XAU/i.test(x.sym))||nat[0]).sym;
   $('csvMain').innerHTML=nat.map(x=>`<option${x.sym===def?' selected':''}>${esc(x.sym)}</option>`).join('');$('csvPick').hidden=false;
   $('csvMsg').textContent=`${nat.length} arquivos do MT5 lidos. Confira o ativo principal e clique em Montar.`}catch(err){$('csvMsg').textContent=err.message}};
-$('csvGo').onclick=()=>{try{const main=MT5F.find(x=>x.sym===$('csvMain').value),guias=MT5F.filter(x=>x!==main);
-  let keys=[...main.bars.keys()].filter(k=>guias.every(g=>g.bars.has(k))).sort();
+$('csvGo').onclick=()=>{try{const main=MT5F.find(x=>x.sym===$('csvMain').value),mk=[...main.bars.keys()],out=[];
+  const cov=g=>{let n=0;for(const k of mk)if(g.bars.has(k))n++;return n/mk.length};
+  const guias=MT5F.filter(x=>x!==main).filter(g=>{const v=cov(g);if(v<.6){out.push(`${g.sym} (cobre ${Math.round(v*100)}% dos horários de ${main.sym})`);return false}return true});
+  if(!guias.length)throw new Error('Nenhum ativo-guia cobre o mesmo período e horário de '+main.sym+': '+out.join('; ')+'. Exporte os guias com o mesmo período do ativo principal.');
+  let keys=mk.filter(k=>guias.every(g=>g.bars.has(k))).sort();
   if(keys.length<300)throw new Error(`Só ${keys.length} horários em comum entre os arquivos. Exporte mais barras ou troque um guia que negocia em outro horário.`);
   const tf=main.tf;if(tf&&TF[tf]){S.tf=tf;$('tf').value=tf}
   S.ohlcNext={O:keys.map(k=>main.bars.get(k).o),H:keys.map(k=>main.bars.get(k).h),L:keys.map(k=>main.bars.get(k).l),C:keys.map(k=>main.bars.get(k).c)};
   $('csv').value=['time,'+[main,...guias].map(x=>x.sym).join(',')].concat(keys.map(k=>k+','+[main,...guias].map(x=>x.bars.get(k).c).join(','))).join('\n');
-  $('load').click();if(tf&&!TF[tf])$('csvMsg').textContent+=` Atenção: a mesa foi calibrada para M5, M15 e H1, e o arquivo é ${tf}.`;$('csvPick').hidden=true}catch(err){$('csvMsg').textContent=err.message}};
+  $('load').click();if(out.length)$('csvMsg').textContent+=' Deixei de fora: '+out.join('; ')+'. Para usar, exporte com o mesmo período e horário do ativo principal.';if(tf&&!TF[tf])$('csvMsg').textContent+=` Atenção: a mesa foi calibrada para M5, M15 e H1, e o arquivo é ${tf}.`;$('csvPick').hidden=true}catch(err){$('csvMsg').textContent=err.message}};
 $('load').onclick=()=>{try{const lines=$('csv').value.trim().split(/\r?\n/).filter(Boolean),sep=lines[0].includes(';')?';':',',hd=lines[0].split(sep).map(s=>s.trim());
   if(hd.length<3||lines.length<300)throw new Error('Preciso de pelo menos 3 colunas e 300 linhas.');
   const cols=hd.map(()=>[]);for(const l of lines.slice(1)){const c=l.split(sep);hd.forEach((_,i)=>cols[i].push(i?parseFloat(String(c[i]).replace(',','.')):c[i]))}

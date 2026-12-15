@@ -1,0 +1,14 @@
+# Mesa de pesquisa de trading
+
+## Deploy automático (regra do dono do projeto)
+- O site roda no GitHub Pages a partir da branch `main`, pasta raiz: https://luizarcala-tech.github.io/trading_arcala/
+- Todo push na `main` publica sozinho em 1 a 2 minutos. Não há etapa manual.
+- Toda melhoria feita na Mesa deve ir para a `main` deste repositório no mesmo turno em que fica pronta, sem esperar pedido. Não abra pull request para isso, a menos que o dono peça.
+- Antes do push, confira a sintaxe do JavaScript do `index.html` (extraia os blocos `<script>` e rode `node --check`). Não publique com erro.
+- Depois do push, confira que o workflow "pages build and deployment" terminou com sucesso (`gh api repos/luizarcala-tech/trading_arcala/actions/runs?per_page=1`).
+- A mesma melhoria também vai para o artifact da Mesa no Claude (slug 62d8fd4f-489f-4fda-9b47-a690389ebc6f), para as duas versões ficarem iguais.
+
+## Arquivos
+- `index.html`: o painel inteiro, sem build. Fora do Claude, salva no localStorage; dentro do Claude, usa `window.claude` quando existe.
+- `exportar_mt5.py`: roda no Windows do usuário, com o MetaTrader 5 aberto. Só lê dados.
+- Nunca coloque login, senha ou token no repositório (ele é público).

@@ -368,7 +368,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
     <p class="sm mut"><b>Sem Python:</b> no MT5, abra Exibir → Símbolos (Ctrl+U), aba Barras. Escolha o ativo e o tempo gráfico (M5, M15 ou H1), clique em Solicitar e depois em Exportar. Faça isso para o ativo principal e para cada ativo-guia, e selecione todos os arquivos aqui de uma vez. A mesa alinha os horários sozinha.</p>
     <p class="sm mut"><b>Notícias reais:</b> rode o script ExportarCalendario.mq5 no MT5 (instruções no README do repositório) e selecione o calendario_mt5.csv junto com os outros arquivos, ou sozinho depois.</p>
     <p class="sm mut"><b>DXY:</b> se você enviar EURUSD, USDJPY, GBPUSD, USDCAD e USDCHF (e USDSEK, se houver), a mesa calcula o índice do dólar pela fórmula oficial da ICE.</p>
-    <p class="sm mut">Os dados carregados ficam guardados neste navegador e voltam sozinhos ao abrir a página. <button id="csvClr" type="button">Voltar aos dados simulados</button></p>
+    <p class="sm mut">A Mesa já abre com os dados de mercado mais recentes que você enviou ao Claude. Os arquivos que você carregar aqui ficam guardados neste navegador. <button id="csvClr" type="button">Voltar aos dados simulados</button></p>
     <p class="sm mut">Também aceita o arquivo único do script exportar_mt5.py: primeira coluna data/hora, segunda o ativo principal, demais os ativos-guia.</p>
     <p><input type="file" id="csvF" multiple accept=".csv,.txt,text/csv,text/plain"></p>
     <p id="csvPick" class="sm" hidden><label>Ativo principal <select id="csvMain"></select></label> <button id="csvGo" type="button">Montar com estes arquivos</button></p>
@@ -864,8 +864,12 @@ const IDB={open(){return new Promise((ok,no)=>{try{const r=indexedDB.open('mesa'
  async get(k){try{const db=await this.open();return await new Promise((ok,no)=>{const r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch(e){return null}},
  async del(k){try{const db=await this.open();await new Promise(ok=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}};
 function saveReal(){if(!S.custom)return;IDB.set('real',{csv:$('csv').value,ohlc:{O:D.O,H:D.H,L:D.L,C:D.C},sprH:D.sprH||null,cal:CALR,tf:S.tf,cost:+$('cost').value,syn:S.syn||'',at:Date.now()})}
-async function restoreReal(){const r=await IDB.get('real');if(r&&r.csv&&!S.custom){CALR=r.cal||null;S.syn=r.syn||'';if(r.tf&&TF[r.tf]){S.tf=r.tf;$('tf').value=r.tf}S.ohlcNext=r.ohlc;S.sprNext=r.sprH?{mult:r.sprH}:null;if(r.cost)$('cost').value=r.cost;$('csv').value=r.csv;S.restoring=1;$('load').click();S.restoring=0}
- else{const c=await IDB.get('cal');if(c&&!CALR)CALR=c}}
+function applySaved(r,src){CALR=r.cal||null;S.syn=r.syn||'';if(r.tf&&TF[r.tf]){S.tf=r.tf;$('tf').value=r.tf}S.ohlcNext=r.ohlc;S.sprNext=r.sprH?{mult:r.sprH}:null;if(r.cost)$('cost').value=r.cost;$('csv').value=r.csv;S.restoring=1;$('load').click();S.restoring=0;
+ if(src)$('csvMsg').textContent+=' '+src}
+async function remoteData(){try{const res=await fetch('data/mercado.json',{cache:'no-cache'});if(!res.ok)return null;const j=await res.json();return j&&j.csv?j:null}catch(e){return null}}
+async function restoreReal(){if(S.custom)return;const loc=await IDB.get('real');if(loc&&loc.csv)applySaved(loc,'(dados guardados neste navegador)');
+ const c=await IDB.get('cal');if(c&&!CALR)CALR=c;
+ const rem=await remoteData();if(rem&&(!loc||!loc.csv||(rem.at||0)>(loc.at||0))&&!S.userLoaded){applySaved(rem,`(dados de mercado da Mesa, atualizados em ${new Date(rem.at).toLocaleDateString('pt-BR')})`);IDB.del('real')}}
 function parseReportHTML(text){const doc=new DOMParser().parseFromString(text,'text/html'),dt=/^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}(:\d{2})?$/,out=[];
  for(const tr of doc.querySelectorAll('tr')){const cs=[...tr.children].filter(td=>!/hidden/i.test(td.className)&&!/display:\s*none/i.test(td.getAttribute('style')||'')).map(td=>td.textContent.trim());
   if(cs.length<13||!dt.test(cs[0])||!dt.test(cs[8]))continue;const ty=cs[3].toLowerCase();if(!/^(buy|sell|compra|venda)/.test(ty))continue;
@@ -974,7 +978,7 @@ $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('k
 function dataUI(){const r=S.custom&&D.times,d=s=>{const x=new Date(s);return isNaN(x)?'':x.toLocaleDateString('pt-BR')+' '+x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
  $('dTag').textContent=r?'Preços reais do MT5':'Dados simulados';
  const fl=[];if(CALR&&!CAL.length)fl.push('calendário sem agenda futura: exporte de novo');if(!D.sprH)fl.push('custo por horário estimado');
- $('dTxt').textContent=r?`Preços reais de ${d(D.times[0])} a ${d(D.times[D.N-1])} (horário da corretora).${CALR?` Notícias reais do MT5: ${D.ev.length} de alto impacto nos EUA no período.`:' '+(S.calInfo||'')}${D.sprH?' Spread real por horário.':''}${S.syn?' '+S.syn+'.':''}${fl.length?' Falta: '+fl.join('; ')+'.':''} Não é ao vivo: para atualizar, exporte de novo. Seu diário, setups e regras ficam salvos.`:'Preços simulados. A agenda de notícias é real (BLS e Fed). Seu diário, setups e regras são reais e ficam salvos.';
+ $('dTxt').textContent=r?`Preços reais de ${d(D.times[0])} a ${d(D.times[D.N-1])} (horário da corretora).${CALR?` Notícias reais do MT5: ${D.ev.length} de alto impacto nos EUA no período.`:' '+(S.calInfo||'')}${D.sprH?' Spread real por horário.':''}${S.syn?' '+S.syn+'.':''}${fl.length?' Falta: '+fl.join('; ')+'.':''} Não é ao vivo: para atualizar, exporte de novo do MT5 e envie os arquivos ao Claude. Seu diário, setups e regras ficam salvos.`:'Preços simulados. A agenda de notícias é real (BLS e Fed). Seu diário, setups e regras são reais e ficam salvos.';
  $('sprH').textContent=r&&D.sprH?'Spread real por hora, em relação à média':'Diferença entre compra e venda por hora (exemplo)';$('sprT').textContent=r&&D.sprH?'Do spread registrado nas barras do MT5 (pode ser o menor da barra, e por isso subestimar). É o mesmo perfil usado nos testes.':'Simulado, e é o mesmo perfil usado nos testes. Ao carregar os arquivos do MT5, vem do spread real da corretora.'}
 function load(){if(!S.custom){D=gen(S.asset,S.tf);mkCal()}dataUI();clock();REG=regimes();rows=table();if(!D.drv[S.drv])S.drv=(rows[0]||{}).s;
  const top=rows.find(r=>r.lag>0&&r.sig);if(top&&!S.keep){S.drv=top.s;$('lag').value=top.lag}S.keep=false;
@@ -1021,7 +1025,7 @@ $('csvF').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!
   MT5F=nat;const want=normSym(S.asset),def=(nat.find(x=>normSym(x.sym)===want)||nat.find(x=>/XAU/i.test(x.sym))||nat[0]).sym;
   $('csvMain').innerHTML=nat.map(x=>`<option${x.sym===def?' selected':''}>${esc(x.sym)}</option>`).join('');$('csvPick').hidden=false;
   $('csvMsg').textContent=`${nat.length-(dx?1:0)} arquivos do MT5 lidos${dx?`, mais o DXY ${dx.synth}`:''}${cal?`, e o calendário com ${cal.length} notícias`:''}. Confira o ativo principal e clique em Montar.`}catch(err){$('csvMsg').textContent=err.message}};
-$('csvGo').onclick=()=>{try{const main=MT5F.find(x=>x.sym===$('csvMain').value),mk=[...main.bars.keys()],out=[];
+$('csvGo').onclick=()=>{S.userLoaded=1;try{const main=MT5F.find(x=>x.sym===$('csvMain').value),mk=[...main.bars.keys()],out=[];
   const cov=g=>{let n=0;for(const k of mk)if(g.bars.has(k))n++;return n/mk.length};
   const guias=MT5F.filter(x=>x!==main).filter(g=>{const v=cov(g);if(v<.6){out.push(`${g.sym} (cobre ${Math.round(v*100)}% dos horários de ${main.sym})`);return false}return true});
   if(!guias.length)throw new Error('Nenhum ativo-guia cobre o mesmo período e horário de '+main.sym+': '+out.join('; ')+'. Exporte os guias com o mesmo período do ativo principal.');
@@ -1041,7 +1045,7 @@ let lw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(D
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h)&&h!==S.view){S.view=h;show()}});
 {const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h))S.view=h}
 mkCal();confUI();load();show();initDB();restoreReal();
-$('csvClr').onclick=()=>{IDB.del('real');IDB.del('cal');CALR=null;S.custom=null;S.syn='';$('csv').value='';$('cost').value=2;load();$('csvMsg').textContent='Voltou aos dados simulados.'};
+$('csvClr').onclick=()=>{IDB.del('real');IDB.del('cal');CALR=null;S.custom=null;S.userLoaded=1;S.syn='';$('csv').value='';$('cost').value=2;load();$('csvMsg').textContent='Voltou aos dados simulados.'};
 }
 </script>
 </body>

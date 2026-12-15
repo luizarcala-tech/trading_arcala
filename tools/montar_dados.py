@@ -1,0 +1,118 @@
+"""Monta data/mercado.json a partir dos arquivos que o MT5 exporta em Símbolos → Barras.
+
+Uso: python tools/montar_dados.py PASTA_COM_OS_CSV [--principal XAUUSD]
+
+Mesmas regras da Mesa: guias que cobrem menos de 60% dos horários do ativo
+principal ficam de fora; o DXY é calculado pela fórmula da ICE quando há
+EURUSD, USDJPY, GBPUSD, USDCAD e USDCHF; o spread real vira o perfil de custo
+por hora. Só preços públicos de mercado entram aqui, nunca ordens da conta.
+"""
+import argparse, glob, json, os, re, statistics, time
+from datetime import datetime
+
+def ler(path):
+    b = open(path, 'rb').read()
+    if b[:2] in (b'\xff\xfe', b'\xfe\xff'):
+        return b.decode('utf-16')
+    return b.decode('utf-8-sig', errors='replace')
+
+def norm(s):
+    return re.sub(r'[^A-Z]', '', s.upper())[:6]
+
+def barras(path):
+    t = ler(path).strip().splitlines()
+    if not t or '<CLOSE>' not in t[0].upper():
+        return None
+    hd = [h.strip().strip('<>').upper() for h in t[0].split('\t')]
+    ix = {k: hd.index(k) for k in hd}
+    nome = os.path.basename(path)
+    nome = re.sub(r'^[0-9a-f]{8}-', '', nome)  # prefixo de upload
+    partes = os.path.splitext(nome)[0].split('_')
+    sym = partes[0]
+    tf = next((p.upper() for p in partes if re.fullmatch(r'(M\d+|H\d+|D1)', p, re.I)), '')
+    bars, dg = {}, 0
+    for l in t[1:]:
+        c = l.split('\t')
+        if len(c) <= ix['CLOSE']:
+            continue
+        k = c[ix['DATE']].replace('.', '-') + 'T' + (c[ix['TIME']] if 'TIME' in ix else '00:00:00')
+        if len(bars) < 200 and '.' in c[ix['CLOSE']]:
+            dg = max(dg, len(c[ix['CLOSE']].split('.')[1]))
+        f = lambda n: float(c[ix[n]]) if n in ix else None
+        bars[k] = dict(o=f('OPEN'), h=f('HIGH'), l=f('LOW'), c=f('CLOSE'), s=f('SPREAD'))
+    return dict(sym=sym, tf=tf, bars=bars, dg=dg)
+
+def dxy(lst):
+    g = {norm(x['sym']): x for x in lst}
+    need = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCAD', 'USDCHF']
+    if any(n not in g for n in need) or 'DXY' in g or 'USDX' in g:
+        return None
+    w = [('EURUSD', -.576), ('USDJPY', .136), ('GBPUSD', -.119), ('USDCAD', .091), ('USDCHF', .036)]
+    if 'USDSEK' in g:
+        w.append(('USDSEK', .042))
+    out = {}
+    for k in g['EURUSD']['bars']:
+        v = 50.14348112
+        for s, e in w:
+            b = g[s]['bars'].get(k)
+            if not b:
+                break
+            v *= b['c'] ** e
+        else:
+            out[k] = dict(o=v, h=v, l=v, c=v, s=None)
+    syn = 'DXY calculado (fórmula ICE)' if 'USDSEK' in g else 'DXY calculado sem a coroa sueca (aproximado)'
+    return dict(sym='DXY' if 'USDSEK' in g else 'DXY~', tf=g['EURUSD']['tf'], bars=out, dg=3, syn=syn)
+
+def perfil(m):
+    por = [[] for _ in range(24)]
+    tudo = []
+    p = 10 ** -(m['dg'] or 2)
+    for k, b in m['bars'].items():
+        if b['s'] is None or not b['c']:
+            continue
+        v = b['s'] * p / b['c'] * 1e4
+        por[int(k[11:13])].append(v)
+        tudo.append(v)
+    if not tudo or statistics.median(tudo) <= 0:
+        return None, None
+    M = statistics.median(tudo)
+    mult = [min(5, max(.3, statistics.median(a) / M)) if a else 1 for a in por]
+    return M, [round(x, 3) for x in mult]
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('pasta')
+    ap.add_argument('--principal', default='XAUUSD')
+    ap.add_argument('--saida', default=os.path.join(os.path.dirname(__file__), '..', 'data', 'mercado.json'))
+    a = ap.parse_args()
+    lst = [b for b in (barras(f) for f in sorted(glob.glob(os.path.join(a.pasta, '*')))) if b]
+    d = dxy(lst)
+    if d and d['bars']:
+        lst.append(d)
+    main_ = next(x for x in lst if norm(x['sym']) == norm(a.principal))
+    mk = list(main_['bars'])
+    fora, guias = [], []
+    for g in lst:
+        if g is main_:
+            continue
+        cov = sum(1 for k in mk if k in g['bars']) / len(mk)
+        (guias if cov >= .6 else fora).append(g if cov >= .6 else f"{g['sym']} ({round(cov*100)}%)")
+    keys = sorted(k for k in mk if all(k in g['bars'] for g in guias))
+    cols = [main_] + guias
+    linhas = ['time,' + ','.join(x['sym'] for x in cols)]
+    linhas += [k + ',' + ','.join(repr(round(x['bars'][k]['c'], x['dg'] or 5)) for x in cols) for k in keys]
+    base, mult = perfil(main_)
+    r = lambda arr: [round(v, main_['dg'] or 5) for v in arr]
+    out = dict(csv='\n'.join(linhas),
+               ohlc=dict(O=r(main_['bars'][k]['o'] for k in keys), H=r(main_['bars'][k]['h'] for k in keys),
+                         L=r(main_['bars'][k]['l'] for k in keys), C=r(main_['bars'][k]['c'] for k in keys)),
+               sprH=mult, cal=None, tf=main_['tf'], cost=max(2, round((base or 0) * 2) / 2),
+               syn=d['syn'] if d and any(g is d for g in guias) else '', at=int(time.time() * 1000),
+               fonte='MT5 (exportação nativa)', fora=fora)
+    os.makedirs(os.path.dirname(a.saida), exist_ok=True)
+    json.dump(out, open(a.saida, 'w'), separators=(',', ':'))
+    print(f"{len(keys)} barras, principal {main_['sym']}, guias {[g['sym'] for g in guias]}, fora {fora}, "
+          f"{keys[0]} a {keys[-1]}, {os.path.getsize(a.saida)/1e6:.1f} MB")
+
+if __name__ == '__main__':
+    main()

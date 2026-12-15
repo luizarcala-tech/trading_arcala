@@ -13,4 +13,5 @@
 - `ExportarCalendario.mq5`: script MQL5 que exporta o calendário econômico do MT5 (calendario_mt5.csv, separado por tab). Ainda não foi compilado num MT5 real.
 - `exportar_mt5.py`: roda no Windows do usuário, com o MetaTrader 5 aberto. Só lê dados.
 - `OFFCAL` no index.html: datas oficiais de CPI e Payroll (bls.gov) e FOMC (federalreserve.gov), em UTC. Atualize quando o BLS publicar novas datas (a de CPI de janeiro de 2027 ainda faltava em 15/12/2026).
+- `data/mercado.json`: preços públicos de mercado que a Mesa carrega sozinha ao abrir (site e artifact). Quando o dono enviar novos exports do MT5 (Símbolos → Barras) na conversa, copie-os para uma pasta e rode `python3 tools/montar_dados.py PASTA`; depois faça push e publique `index.html` e `data/mercado.json` no artifact. Nunca coloque ordens nem dados da conta aqui.
 - Nunca coloque login, senha ou token no repositório (ele é público).

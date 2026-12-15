@@ -61,7 +61,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
       <label class="f">Tempo gráfico<select id="tf"><option>M5</option><option selected>M15</option><option>H1</option></select></label>
     </div>
   </div>
-  <p class="sm mut" style="margin:8px 0 0"><span class="tag">Dados simulados</span> Preços e agenda simulados. Seu diário, setups e regras são reais e ficam salvos. <span id="mode"></span></p>
+  <p class="sm mut" style="margin:8px 0 0"><span class="tag" id="dTag">Dados simulados</span> <span id="dTxt">Preços e agenda simulados. Seu diário, setups e regras são reais e ficam salvos.</span> <span id="mode"></span></p>
  </div>
 </header>
 <nav class="w"><div class="tabs" id="tabs"></div></nav>
@@ -629,7 +629,7 @@ function ficha(){if(!D)return;const p=plan(),c=checks(),risk=Math.abs(p.en-p.st)
  $('dec').style.background=d[2];$('dec').innerHTML=`<b>${d[0]}</b><span>${esc(d[1])}</span>`;$('pReg').disabled=kill().block;$('pCfO').textContent=$('pCf').value+'%';S.dec=d[0]}
 let advLast=null;
 async function advogado(){const p=plan(),c=checks(),h=ST.hipoteses.find(x=>x.id===p.setupId),rr=h&&(h.fam||'lead')==='lead'&&rows.find(r=>r.s===h.drv);$('adv').textContent='Consultando o Claude…';
- const ctx={ativo:S.asset,tempo_grafico:S.tf,dados:'simulados (protótipo)',momento:S.regNow,volatilidade_vs_media:+volRatio(D.N-1).toFixed(2),minutos_ate_noticia_alto_impacto:isFinite(minsToEvent())?Math.round(minsToEvent()):null,
+ const ctx={ativo:S.asset,tempo_grafico:S.tf,dados:S.custom?'preços reais do MT5 (arquivo carregado); agenda e custos simulados':'simulados (protótipo)',momento:S.regNow,volatilidade_vs_media:+volRatio(D.N-1).toFixed(2),minutos_ate_noticia_alto_impacto:isFinite(minsToEvent())?Math.round(minsToEvent()):null,
   plano:{direcao:p.side>0?'compra':'venda',entrada:p.en,stop:p.st,alvo:p.tg,chance_estimada_pelo_trader:p.conf,tese:p.tese||'(não informada)'},
   setup:h?{descricao:frase(h),acerto_dados_novos:h.oosHit,resultado_medio_R:h.oosExp,trades:h.oosN,periodos_positivos_de_5:h.wfPos,selo:SELO[hSelo(h)]}:'fora de setup aprovado',
   relacao_do_guia:rr?{historica:+rr.r.toFixed(2),recente:+rr.now.toFixed(2)}:null,checagens:c.map(x=>x[1])};
@@ -926,7 +926,10 @@ function gl(k){const g=GL[k];if(!g)return;$('glT').textContent=g[0];$('glP').tex
 $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('gl').classList.remove('on')});
 
 /* ---------- carga e eventos ---------- */
-function load(){if(!S.custom)D=gen(S.asset,S.tf);clock();REG=regimes();rows=table();if(!D.drv[S.drv])S.drv=(rows[0]||{}).s;
+function dataUI(){const r=S.custom&&D.times,d=s=>{const x=new Date(s);return isNaN(x)?'':x.toLocaleDateString('pt-BR')+' '+x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+ $('dTag').textContent=r?'Preços reais do MT5':'Dados simulados';
+ $('dTxt').textContent=r?`Preços reais de ${d(D.times[0])} a ${d(D.times[D.N-1])} (horário da corretora), do arquivo carregado. Ainda simulados: agenda de notícias e custo por horário. Ao recarregar a página, volta aos dados simulados. Seu diário, setups e regras ficam salvos.`:'Preços e agenda simulados. Seu diário, setups e regras são reais e ficam salvos.'}
+function load(){if(!S.custom)D=gen(S.asset,S.tf);dataUI();clock();REG=regimes();rows=table();if(!D.drv[S.drv])S.drv=(rows[0]||{}).s;
  const top=rows.find(r=>r.lag>0&&r.sig);if(top&&!S.keep){S.drv=top.s;$('lag').value=top.lag}S.keep=false;
  $('ttl').innerHTML=`${esc(S.asset)} <b>·</b>`;$('sub').textContent=cap1(bare(S.asset))+' · '+S.tf;$('drv').innerHTML=Object.keys(D.drv).map(s=>`<option value="${esc(s)}"${s===S.drv?' selected':''}>${esc(s)} · ${esc(bare(s))}</option>`).join('');
  RP.s=0;$('pEn').value='';S.pTouched=0;semaforo();refresh()}

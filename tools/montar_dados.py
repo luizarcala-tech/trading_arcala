@@ -79,12 +79,64 @@ def perfil(m):
     mult = [min(5, max(.3, statistics.median(a) / M)) if a else 1 for a in por]
     return M, [round(x, 3) for x in mult]
 
+DXYW = [('EURUSD', -.576), ('USDJPY', .136), ('GBPUSD', -.119), ('USDCAD', .091), ('USDCHF', .036), ('USDSEK', .042)]
+
+def atualizar(delta_path, saida):
+    """Acrescenta ao data/mercado.json as barras novas do arquivo do RoboMesa."""
+    j = json.load(open(saida))
+    linhas = j['csv'].split('\n')
+    cols = linhas[0].split(',')
+    ultimo = linhas[-1].split(',')[0]
+    t = ler(delta_path).strip().splitlines()
+    hd = t[0].split('\t')
+    ix = {h: i for i, h in enumerate(hd)}
+    main = cols[1]
+    novas = 0
+    for l in t[1:]:
+        c = l.split('\t')
+        k = c[0].replace('.', '-').replace(' ', 'T')
+        if k <= ultimo:
+            continue
+        v = lambda n: float(c[ix[n]]) if n in ix and ix[n] < len(c) and c[ix[n]].strip() else None
+        row = {main: v(main + '_C')}
+        for col in cols[2:]:
+            if col.startswith('DXY'):
+                ws = [w for w in DXYW if col == 'DXY' or w[0] != 'USDSEK']
+                x = 50.14348112
+                for s, e in ws:
+                    q = next((v(h) for h in hd if norm(h) == s), None)
+                    if q is None:
+                        x = None
+                        break
+                    x *= q ** e
+                row[col] = x
+            else:
+                row[col] = next((v(h) for h in hd if norm(h) == norm(col) and not h.endswith(('_O', '_H', '_L', '_C', '_S'))), None)
+        o, h_, lo = v(main + '_O'), v(main + '_H'), v(main + '_L')
+        if any(row[x] is None for x in cols[1:]) or None in (o, h_, lo):
+            continue
+        linhas.append(k + ',' + ','.join(repr(row[x]) for x in cols[1:]))
+        for key, val in (('O', o), ('H', h_), ('L', lo), ('C', row[main])):
+            j['ohlc'][key].append(val)
+        ultimo = k
+        novas += 1
+    j['csv'] = '\n'.join(linhas)
+    if novas:
+        j['at'] = int(time.time() * 1000)
+    json.dump(j, open(saida, 'w'), separators=(',', ':'))
+    print(f"{novas} barras novas; última {ultimo}")
+    return novas
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('pasta')
     ap.add_argument('--principal', default='XAUUSD')
     ap.add_argument('--saida', default=os.path.join(os.path.dirname(__file__), '..', 'data', 'mercado.json'))
+    ap.add_argument('--atualizar', action='store_true', help='pasta = arquivo mesa_ultimos_dias.csv do RoboMesa')
     a = ap.parse_args()
+    if a.atualizar:
+        atualizar(a.pasta, a.saida)
+        return
     lst = [b for b in (barras(f) for f in sorted(glob.glob(os.path.join(a.pasta, '*')))) if b]
     d = dxy(lst)
     if d and d['bars']:

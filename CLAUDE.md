@@ -14,4 +14,5 @@
 - `exportar_mt5.py`: roda no Windows do usuário, com o MetaTrader 5 aberto. Só lê dados.
 - `OFFCAL` no index.html: datas oficiais de CPI e Payroll (bls.gov) e FOMC (federalreserve.gov), em UTC. Atualize quando o BLS publicar novas datas (a de CPI de janeiro de 2027 ainda faltava em 15/12/2026).
 - `data/mercado.json`: preços públicos de mercado que a Mesa carrega sozinha ao abrir (site e artifact). Quando o dono enviar novos exports do MT5 (Símbolos → Barras) na conversa, copie-os para uma pasta e rode `python3 tools/montar_dados.py PASTA`; depois faça push e publique `index.html` e `data/mercado.json` no artifact. Nunca coloque ordens nem dados da conta aqui.
+- `RoboMesa.mq5`: robô (EA) do MT5 que só lê preços e grava `Common\Files\MesaTrading\mesa_ultimos_dias.csv` a cada 15 min. O Google Drive para computador sincroniza essa pasta. A tarefa diária acha o arquivo no Drive (busca por título `mesa_ultimos_dias`), lê o texto com read_file_content, salva numa pasta temporária e roda `python3 tools/montar_dados.py ARQUIVO --atualizar`. Ainda não foi compilado num MT5 real.
 - Nunca coloque login, senha ou token no repositório (ele é público).

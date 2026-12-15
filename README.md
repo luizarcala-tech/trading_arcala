@@ -13,6 +13,17 @@ O GitHub só guarda o código. Quem conversa com o MetaTrader é o script Python
 MetaTrader 5 (logado na demo) → exportar_mt5.py → XAUUSD_M15.csv → index.html
 ```
 
+## Caminho mais fácil: sem Python
+
+A Mesa está no ar em https://luizarcala-tech.github.io/trading_arcala/ e aceita os arquivos que o próprio MetaTrader 5 exporta.
+
+- **Preços:** no MT5, *Exibir → Símbolos* (Ctrl+U), aba *Barras*. Escolha o ativo e o tempo gráfico (M5, M15 ou H1), clique em *Solicitar* e depois em *Exportar*. Repita para o ativo principal e cada ativo-guia. Na Mesa, em "Testar com seus próprios dados", selecione todos os arquivos de uma vez, confira o ativo principal e clique em *Montar*.
+- **Suas ordens:** na *Caixa de Ferramentas*, aba *Histórico*, botão direito, *Relatório*, salvar em HTML. Na Mesa: *Aprender → Importar minhas ordens*.
+
+Os nomes dos menus podem variar um pouco conforme a versão e o idioma do MT5.
+
+O caminho com Python, abaixo, continua valendo para quem quiser automatizar.
+
 ## Instalação passo a passo (Windows)
 
 ### 1. Ferramentas (uma vez só)

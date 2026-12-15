@@ -288,10 +288,11 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
   <h2>Importar minhas ordens</h2>
   <p class="mut">Envie o histórico exportado do MT5 (script <code>exportar_mt5.py --ordens</code>) ou uma planilha CSV com abertura, fechamento, ativo, direção, volume, preço de entrada, preço de saída e resultado. A mesa compara cada trade com os sinais da plataforma no mesmo momento e tira lições.</p>
   <div class="grid">
-    <label class="f">Arquivo de ordens (CSV)<input type="file" id="oF" accept=".csv,text/csv"></label>
+    <label class="f">Arquivo de ordens (CSV ou relatório HTML do MT5)<input type="file" id="oF" accept=".csv,.htm,.html,text/csv,text/html"></label>
     <label class="f">O resultado no arquivo está em<select id="oCur"><option value="BRL">Reais (R$)</option><option value="USD">Dólares (US$)</option></select></label>
     <label class="f">Câmbio para R$ (se em dólar)<input type="number" id="oFx" step="0.01" min="0" placeholder="ex.: cotação do dia"></label>
   </div>
+  <p class="sm mut" style="margin-top:8px"><b>Sem Python:</b> no MT5, na Caixa de Ferramentas, aba Histórico, clique com o botão direito, escolha Relatório e salve em HTML. Envie esse arquivo aqui.</p>
   <p class="sm" id="oMsg" style="margin-top:8px"></p>
   <div id="oAn"></div>
 </section>
@@ -364,8 +365,10 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 
 <section class="w">
   <details><summary class="sm">Testar com seus próprios dados (CSV do MT5)</summary>
-    <p class="sm mut">Primeira coluna: data/hora. Segunda: fechamento do ativo principal. Demais: fechamentos dos ativos-guia. O script exportar_mt5.py gera neste formato.</p>
-    <p><input type="file" id="csvF" accept=".csv,text/csv"></p>
+    <p class="sm mut"><b>Sem Python:</b> no MT5, abra Exibir → Símbolos (Ctrl+U), aba Barras. Escolha o ativo e o tempo gráfico (M5, M15 ou H1), clique em Solicitar e depois em Exportar. Faça isso para o ativo principal e para cada ativo-guia, e selecione todos os arquivos aqui de uma vez. A mesa alinha os horários sozinha.</p>
+    <p class="sm mut">Também aceita o arquivo único do script exportar_mt5.py: primeira coluna data/hora, segunda o ativo principal, demais os ativos-guia.</p>
+    <p><input type="file" id="csvF" multiple accept=".csv,.txt,text/csv,text/plain"></p>
+    <p id="csvPick" class="sm" hidden><label>Ativo principal <select id="csvMain"></select></label> <button id="csvGo" type="button">Montar com estes arquivos</button></p>
     <textarea id="csv" style="width:100%;min-height:100px;font-family:ui-monospace,monospace;font-size:14px" placeholder="time,XAUUSD,EURUSD,USDJPY"></textarea>
     <p><button id="load" type="button">Carregar dados</button> <span id="csvMsg" class="sm mut"></span></p>
   </details>
@@ -444,8 +447,9 @@ function gen(asset,tf){const N=3000,seed=({M5:11,M15:23,H1:37})[tf]+Object.keys(
  let next=120+Math.floor(r()*80),ty=0;const types=Object.keys(EVT);
  while(next<N-40){const typ=types[ty++%3],sh=(g()>0?1:-1)*(3+2*r())*A.vol*vm[next];ret[next]+=sh;for(let j=1;j<=12;j++)ret[next+j]+=EVT[typ].c*sh/12;ev.push({i:next,type:typ});next+=150+Math.floor(r()*90)}
  return build(ret,drv,ev,A.base,A.dp,r)}
-function build(ret,drv,ev,base,dp,r,times){const N=ret.length,C=[],H=[],L=[],O=[];let p=base;r=r||rng(5);
+function build(ret,drv,ev,base,dp,r,times,ohlc){const N=ret.length,C=[],H=[],L=[],O=[];let p=base;r=r||rng(5);
  for(let t=0;t<N;t++){const o=p;O.push(o);p=p*(1+ret[t]);C.push(p);const w=Math.abs(ret[t])*p*.6+p*.0003*r();H.push(Math.max(o,p)+w*r());L.push(Math.min(o,p)-w*r())}
+ if(ohlc&&ohlc.C.length===N)for(let t=0;t<N;t++){O[t]=ohlc.O[t];H[t]=Math.max(ohlc.H[t],ohlc.O[t],ohlc.C[t]);L[t]=Math.min(ohlc.L[t],ohlc.O[t],ohlc.C[t]);C[t]=ohlc.C[t]}
  const tr=C.map((c,i)=>i?Math.max(H[i],C[i-1])-Math.min(L[i],C[i-1]):H[i]-L[i]),ATR=[];let a=tr[0];
  for(let i=0;i<N;i++){a=i<14?(a*i+tr[i])/(i+1):(a*13+tr[i])/14;ATR.push(a)}
  const cs=[0];for(let i=0;i<N;i++)cs.push(cs[i]+ATR[i]);return{N,ret,O,C,H,L,ATR,cs,drv,ev,dp,times}}
@@ -806,7 +810,24 @@ function csvRows(text){const lines=text.trim().split(/\r?\n/).filter(Boolean);if
 const num=v=>{if(v==null||v==='')return NaN;let s=String(v).replace(/\s/g,'');if(s.includes(',')&&!s.includes('.'))s=s.replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)};
 const pick=(o,ks)=>{for(const k of ks)if(o[k]!==undefined&&o[k]!=='')return o[k]};
 const tparse=v=>{if(v==null)return NaN;const s=String(v).trim();if(/^\d{9,11}$/.test(s))return +s*1000;const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})[ T]?(\d{2}:\d{2}(:\d{2})?)?/);if(m)return Date.parse(`${m[3]}-${m[2]}-${m[1]}T${m[4]||'00:00'}`);return Date.parse(s.replace(/\./g,'-').replace(' ','T'))};
-function parseOrders(text){const R=csvRows(text),k0=Object.keys(R[0]||{});
+async function readTxt(f){const b=new Uint8Array(await f.arrayBuffer());
+ if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(b.subarray(2));if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(b.subarray(2));
+ let z=0;const n=Math.min(b.length,400);for(let i=1;i<n;i+=2)if(b[i]===0)z++;if(n>20&&z>n/4)return new TextDecoder('utf-16le').decode(b);
+ return new TextDecoder('utf-8').decode(b).replace(/^\uFEFF/,'')}
+function parseMT5Bars(text,name){const L=text.trim().split(/\r?\n/).filter(Boolean);if(L.length<2)return null;const hd0=L[0];if(!/<CLOSE>/i.test(hd0))return null;
+ const sep=hd0.includes('\t')?'\t':hd0.includes(';')?';':',',hd=hd0.split(sep).map(s=>s.trim().replace(/[<>]/g,'').toUpperCase()),ix=k=>hd.indexOf(k);
+ const iD=ix('DATE'),iT=ix('TIME'),iO=ix('OPEN'),iH=ix('HIGH'),iL=ix('LOW'),iC=ix('CLOSE');if(iD<0||iC<0)throw new Error(name+': não achei as colunas DATE e CLOSE.');
+ const bars=new Map();for(const l of L.slice(1)){const c=l.split(sep);const d=String(c[iD]||'').trim().replace(/\./g,'-'),t=iT>=0?String(c[iT]||'').trim():'00:00:00';if(!d)continue;
+  const k=d+'T'+(t.length===5?t+':00':t),cl=num(c[iC]);if(!isFinite(cl))continue;bars.set(k,{o:iO>=0?num(c[iO]):cl,h:iH>=0?num(c[iH]):cl,l:iL>=0?num(c[iL]):cl,c:cl})}
+ const base=name.replace(/\.[^.]*$/,''),parts=base.split('_'),sym=(parts[0]||base).trim(),tf=(parts.find(x=>/^(M\d+|H\d+|D1|W1|MN1?)$/i.test(x))||'').toUpperCase();
+ return{sym,tf,bars}}
+function parseReportHTML(text){const doc=new DOMParser().parseFromString(text,'text/html'),dt=/^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}(:\d{2})?$/,out=[];
+ for(const tr of doc.querySelectorAll('tr')){const cs=[...tr.children].filter(td=>!/hidden/i.test(td.className)&&!/display:\s*none/i.test(td.getAttribute('style')||'')).map(td=>td.textContent.trim());
+  if(cs.length<13||!dt.test(cs[0])||!dt.test(cs[8]))continue;const ty=cs[3].toLowerCase();if(!/^(buy|sell|compra|venda)/.test(ty))continue;
+  const p0=num(cs[5]),p1=num(cs[9]),pr=num(cs[12]);if(!isFinite(p1)||!isFinite(pr))continue;
+  out.push({pos:'mt5-'+cs[1],t0:tparse(cs[0]),t1:tparse(cs[8]),sym:cs[2],side:/sell|venda/.test(ty)?-1:1,vol:num(String(cs[4]).split('/')[0]),p0,p1,pnl:pr+(num(cs[10])||0)+(num(cs[11])||0)})}
+ return out}
+function parseOrders(text){if(/<table/i.test(text))return parseReportHTML(text);const R=csvRows(text),k0=Object.keys(R[0]||{});
  if(k0.includes('position_id')&&k0.includes('entry')){const g=new Map();for(const r of R){const p=r.position_id;if(!g.has(p))g.set(p,[]);g.get(p).push(r)}const out=[];
   for(const [p,ds] of g){const ins=ds.filter(d=>/^in/i.test(d.entry)),outs=ds.filter(d=>/out/i.test(d.entry));if(!ins.length||!outs.length)continue;
    const vol=ins.reduce((a,d)=>a+num(d.volume),0),p0=ins.reduce((a,d)=>a+num(d.price)*num(d.volume),0)/vol,vo=outs.reduce((a,d)=>a+num(d.volume),0),p1=outs.reduce((a,d)=>a+num(d.price)*num(d.volume),0)/vo;
@@ -934,16 +955,31 @@ const cm={cCap:'capital',cRisk:'risco',cDay:'perdaDia',cSeq:'perdaSeq',cMax:'max
 $('mcSrc').onchange=mc;$('mcN').onchange=mc;$('mcF').oninput=mc;
 $('dtab').onclick=e=>{const b=e.target.closest('[data-cl]');if(b)closeTrade(b.dataset.cl)};
 $('demo').onclick=()=>{S.demo=S.demo?false:demo();impUI();diario();tabs()};
-$('oF').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(importOrders);e.target.value=''};
+$('oF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(importOrders);e.target.value=''};
 ['rP','rS','rA'].forEach(k=>$(k).onchange=resultados);$('rB').onchange=()=>{const v=+$('rB').value;ST.config.bench=v>0?v:null;saveConf();resultados()};
 $('lzAI').onclick=lessonsAI;
 $('rNew').onclick=rNew;$('rBuy').onclick=()=>rEnter(1);$('rSell').onclick=()=>rEnter(-1);$('rNext').onclick=()=>rStep(1);$('rFf').onclick=()=>rStep(5);
-$('csvF').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{$('csv').value=t;$('load').click()})};
+let MT5F=[];
+$('csvF').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('csvPick').hidden=true;
+ try{const txt=await Promise.all(fs.map(readTxt)),nat=[];for(let i=0;i<fs.length;i++){const r=parseMT5Bars(txt[i],fs[i].name);if(r)nat.push(r)}
+  if(!nat.length){$('csv').value=txt[0];$('load').click();return}
+  if(nat.length<2)throw new Error('Recebi só um arquivo de barras ('+nat[0].sym+'). Envie também os ativos-guia, todos juntos.');
+  const tfs=new Set(nat.map(x=>x.tf).filter(Boolean));if(tfs.size>1)throw new Error('Os arquivos têm tempos gráficos diferentes ('+[...tfs].join(', ')+'). Exporte todos no mesmo.');
+  MT5F=nat;const want=normSym(S.asset),def=(nat.find(x=>normSym(x.sym)===want)||nat.find(x=>/XAU/i.test(x.sym))||nat[0]).sym;
+  $('csvMain').innerHTML=nat.map(x=>`<option${x.sym===def?' selected':''}>${esc(x.sym)}</option>`).join('');$('csvPick').hidden=false;
+  $('csvMsg').textContent=`${nat.length} arquivos do MT5 lidos. Confira o ativo principal e clique em Montar.`}catch(err){$('csvMsg').textContent=err.message}};
+$('csvGo').onclick=()=>{try{const main=MT5F.find(x=>x.sym===$('csvMain').value),guias=MT5F.filter(x=>x!==main);
+  let keys=[...main.bars.keys()].filter(k=>guias.every(g=>g.bars.has(k))).sort();
+  if(keys.length<300)throw new Error(`Só ${keys.length} horários em comum entre os arquivos. Exporte mais barras ou troque um guia que negocia em outro horário.`);
+  const tf=main.tf;if(tf&&TF[tf]){S.tf=tf;$('tf').value=tf}
+  S.ohlcNext={O:keys.map(k=>main.bars.get(k).o),H:keys.map(k=>main.bars.get(k).h),L:keys.map(k=>main.bars.get(k).l),C:keys.map(k=>main.bars.get(k).c)};
+  $('csv').value=['time,'+[main,...guias].map(x=>x.sym).join(',')].concat(keys.map(k=>k+','+[main,...guias].map(x=>x.bars.get(k).c).join(','))).join('\n');
+  $('load').click();if(tf&&!TF[tf])$('csvMsg').textContent+=` Atenção: a mesa foi calibrada para M5, M15 e H1, e o arquivo é ${tf}.`;$('csvPick').hidden=true}catch(err){$('csvMsg').textContent=err.message}};
 $('load').onclick=()=>{try{const lines=$('csv').value.trim().split(/\r?\n/).filter(Boolean),sep=lines[0].includes(';')?';':',',hd=lines[0].split(sep).map(s=>s.trim());
   if(hd.length<3||lines.length<300)throw new Error('Preciso de pelo menos 3 colunas e 300 linhas.');
   const cols=hd.map(()=>[]);for(const l of lines.slice(1)){const c=l.split(sep);hd.forEach((_,i)=>cols[i].push(i?parseFloat(String(c[i]).replace(',','.')):c[i]))}
   const rt=a=>a.map((v,i)=>i&&a[i-1]?v/a[i-1]-1:0),drv={};hd.slice(2).forEach((h,i)=>drv[h]=rt(cols[i+2]));const C=cols[1];if(C.some(x=>!isFinite(x)))throw new Error('A segunda coluna tem valores não numéricos.');
-  D=build(rt(C),drv,[],C[0],C[0]<10?5:2,null,cols[0].map(s=>String(s).replace(' ','T')));S.custom=1;S.asset=hd[1];S.drv=hd[2];load();$('csvMsg').textContent=`Carregado: ${C.length} linhas, ${hd.length-2} ativos-guia.`}catch(err){$('csvMsg').textContent=err.message}};
+  const oh=S.ohlcNext;S.ohlcNext=null;D=build(rt(C),drv,[],C[0],C[0]<10?5:2,null,cols[0].map(s=>String(s).replace(' ','T')),oh);S.custom=1;S.asset=hd[1];S.drv=hd[2];load();$('csvMsg').textContent=`Carregado: ${C.length} linhas, ${hd.length-2} ativos-guia.`}catch(err){$('csvMsg').textContent=err.message}};
 let lw=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(D&&w!==lw){lw=w;render()}});ro.observe(document.body);
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h)&&h!==S.view){S.view=h;show()}});
 {const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h))S.view=h}

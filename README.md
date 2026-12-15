@@ -1,0 +1,85 @@
+# Mesa de pesquisa de trading
+
+Ferramenta de pesquisa (não de recomendação) para estudar correlação com defasagem entre ativos e testar sinais com backtest dentro e fora da amostra.
+
+- `index.html`: o painel. Abre direto no navegador, sem servidor.
+- `exportar_mt5.py`: lê o histórico do seu MetaTrader 5 e gera o CSV que o painel carrega.
+
+## Como funciona
+
+O GitHub só guarda o código. Quem conversa com o MetaTrader é o script Python, rodando no **seu Windows**, com o terminal MT5 aberto. O painel não acessa o MT5 diretamente: ele lê o CSV que o script gera.
+
+```
+MetaTrader 5 (logado na demo) → exportar_mt5.py → XAUUSD_M15.csv → index.html
+```
+
+## Instalação passo a passo (Windows)
+
+### 1. Ferramentas (uma vez só)
+
+1. **Python**: baixe em python.org/downloads. Na primeira tela do instalador, marque **"Add python.exe to PATH"**. Confira na página do pacote MetaTrader5 no PyPI quais versões do Python ele suporta antes de escolher.
+2. **GitHub Desktop**: baixe em desktop.github.com e entre com sua conta do GitHub.
+3. **MetaTrader 5**: instale pela área do cliente da sua corretora e entre na **conta demo**.
+
+### 2. Criar o repositório
+
+1. No GitHub Desktop: *File → New repository*. Nome: `mesa-trading`. Escolha uma pasta, por exemplo `Documentos\GitHub`.
+2. Copie para essa pasta os arquivos deste pacote: `index.html`, `exportar_mt5.py`, `requirements.txt`, `.gitignore` e este `README.md`.
+3. No GitHub Desktop, escreva um resumo ("versão inicial") e clique em *Commit to main*.
+4. Clique em *Publish repository* e **mantenha marcado "Keep this code private"**.
+
+### 3. Instalar as dependências
+
+1. No GitHub Desktop: *Repository → Open in Command Prompt* (ou abra o terminal na pasta do projeto).
+2. Rode:
+
+```
+python -m pip install -r requirements.txt
+```
+
+### 4. Conectar ao MetaTrader e exportar
+
+1. Deixe o MetaTrader 5 **aberto e logado na demo**.
+2. Descubra os nomes exatos dos símbolos na sua corretora:
+
+```
+python exportar_mt5.py --listar
+python exportar_mt5.py --listar --filtro "*XAU*"
+```
+
+3. Exporte os dados, usando os nomes que apareceram na lista:
+
+```
+python exportar_mt5.py --alvo XAUUSD --guias EURUSD,USDJPY,GBPUSD,XAGUSD --tf M15 --barras 3000
+```
+
+Isso gera `XAUUSD_M15.csv` na pasta. O `.gitignore` impede que os dados subam para o GitHub.
+
+### 4b. Exportar suas ordens (para lições e resultados)
+
+```
+python exportar_mt5.py --ordens --dias 30
+```
+
+Gera `ordens_mt5.csv`. Na Mesa: aba **Aprender → Importar minhas ordens**. Se a conta for em dólar, escolha "Dólares" e informe o câmbio. Confira na documentação do pacote MetaTrader5 se os nomes `history_deals_get` e `DEAL_ENTRY_*` continuam os mesmos na sua versão.
+
+### 5. Abrir o painel
+
+1. Dê dois cliques em `index.html` para abrir no navegador.
+2. Role até **"Testar com seus próprios dados (CSV)"** e escolha o arquivo gerado.
+
+## Cuidados
+
+- O script usa a sessão já aberta no terminal. **Nunca coloque login ou senha no código**, nem no repositório.
+- O script só lê dados. Nenhuma ordem é enviada.
+- Índices, juros e o índice do dólar podem ter nomes diferentes na corretora, ou não existir como símbolo. Confira com `--listar`.
+- Horários vêm do servidor da corretora, que não é o horário de Brasília.
+
+## Problemas comuns
+
+| Mensagem | O que fazer |
+|---|---|
+| `Não conectei ao MetaTrader 5` | Abra o terminal e faça login antes de rodar o script. |
+| `Pacote MetaTrader5 não encontrado` | Rode o passo 3. O pacote só funciona no Windows. |
+| `X: não existe nesta corretora` | Rode `--listar` e copie o nome exato. |
+| `Só N barras em comum` | Aumente `--barras` ou troque um guia que negocia em horários diferentes. |

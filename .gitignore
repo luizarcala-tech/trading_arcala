@@ -1,0 +1,5 @@
+# Dados exportados e arquivos locais: não vão para o GitHub
+*.csv
+.env
+__pycache__/
+.venv/

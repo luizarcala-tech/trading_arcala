@@ -99,7 +99,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
     MAXN = 64
     lots = np.zeros((2, MAXN)); ent = np.zeros((2, MAXN)); n = np.zeros(2, np.int64)
     step = np.zeros(2); tp = np.zeros(2); stp = np.zeros(2); nxt = np.zeros(2)
-    res = np.zeros(200000); nres = 0; arruinou = 0
+    res = np.zeros(3000000); nres = 0; arruinou = 0
     pts = np.zeros(4)
     for i in range(ini, fim):
         sp = SP[i] + slip
@@ -136,6 +136,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                     l0 = risco*bal/(100.0*soma*st)
                 else:
                     l0 = lote_fixo*bal0
+                if not (l0 > 0): continue
                 e = O[i] + sp if s == 0 else O[i]
                 lots[s, 0] = l0; ent[s, 0] = e; n[s] = 1
                 step[s] = st; tp[s] = t
@@ -166,7 +167,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                     else:
                         sl = 0.0; sp_ = 0.0
                         for k in range(n[s]): sl += lots[s, k]; sp_ += lots[s, k]*ent[s, k]
-                        alvo = sp_/sl + tp[s]
+                        alvo = sp_/max(sl, 1e-12) + tp[s]
                         if b >= alvo:
                             pnl = 0.0
                             for k in range(n[s]): pnl += lots[s, k]*100*(alvo - ent[s, k])
@@ -186,7 +187,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                     else:
                         sl = 0.0; sp_ = 0.0
                         for k in range(n[s]): sl += lots[s, k]; sp_ += lots[s, k]*ent[s, k]
-                        alvo = sp_/sl - tp[s]
+                        alvo = sp_/max(sl, 1e-12) - tp[s]
                         if b + sp <= alvo:
                             pnl = 0.0
                             for k in range(n[s]): pnl += lots[s, k]*100*(ent[s, k] - alvo)

@@ -53,3 +53,12 @@ Cada uma foi melhor em 5 dos 10 anos: a 0.12 perdeu menos em 2018, 2019 e 2022 e
 ## Testes da 0.10 (16/12/2026)
 
 A 0.10 é a versão de referência (a melhor no Testador). Os presets de teste ficam em `presets/testes_v0.10/` e usam o `BlueDragon_v0.10.mq5` original, sem mudar o código. Instruções e critérios em `presets/testes_v0.10/LEIAME_Testes_BlueDragon_v0.10.md`.
+
+## Roteiro da próxima versão (0.13, ainda não feita; dono pediu em 16/12/2026)
+
+Base: código da 0.10. Toda opção nova vem desligada, para a 0.13 repetir a 0.10 exatamente no Testador; depois liga uma por vez e fica só o que melhorar 2017-2021 e 2022-2026.
+1. Tamanho por alvo em US$ ou em % (além de risco %).
+2. Perda do dia medida sobre o patrimônio do início do dia.
+3. Zero a zero cobrindo o swap já pago (testar).
+4. Sinal no tempo do gráfico (opcional, pedido do dono para deixar o robô mais ativo e controlar na mão), com H4 fixo como padrão e trava mínima H1.
+Fora: stop móvel 4 ATR, filtro EMA200, meta do dia (só se pedida, desligada).

@@ -88,7 +88,10 @@ def margem_ok(lots, ent, n, bal, novo, b, sp):
 @nb.njit(cache=True)
 def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
             modo, step_v, tp_v, mult, nmax, risco, lote_fixo, bal0,
-            filtro_rsi, filtro_tend, filtro_vol, eq_stop, h_ini, h_fim, sexta_fecha, slip):
+            filtro_rsi, filtro_tend, filtro_vol, eq_stop, h_ini, h_fim, sexta_fecha, slip, nova_barra=0):
+    # nova_barra=1: como o NextBarOpen do RedDragon, novos níveis só na abertura da vela,
+    # no máximo um por vela e por lado, ao preço de abertura.
+    # modo 2: passo/alvo em US$ fixos.
     # modo 0: passo/alvo em fração do preço (réplica). 1: em ATR(H1).
     # risco>0: lote pelo risco com stop da cesta um passo depois do último nível.
     # risco==0: lote fixo (lote_fixo por 1 de saldo inicial) e sem stop (só stop-out).
@@ -100,6 +103,14 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
     pts = np.zeros(4)
     for i in range(ini, fim):
         sp = SP[i] + slip
+        # NextBarOpen: um nível novo por vela, na abertura
+        if nova_barra:
+            for s in range(2):
+                if n[s] == 0 or n[s] >= nmax: continue
+                if s == 0 and O[i] + sp <= ent[s, n[s]-1] - step[s] and margem_ok(lots, ent, n, bal, lots[s, n[s]-1]*mult, O[i], sp):
+                    lots[s, n[s]] = lots[s, n[s]-1]*mult; ent[s, n[s]] = O[i] + sp; n[s] += 1
+                elif s == 1 and O[i] >= ent[s, n[s]-1] + step[s] and margem_ok(lots, ent, n, bal, lots[s, n[s]-1]*mult, O[i], sp):
+                    lots[s, n[s]] = lots[s, n[s]-1]*mult; ent[s, n[s]] = O[i]; n[s] += 1
         # abre cestas no início da barra
         if ATR[i] > 0:
             for s in range(2):
@@ -115,6 +126,8 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                 if filtro_vol > 0 and ATRMED[i] > 0 and ATR[i] > filtro_vol*ATRMED[i]: continue
                 if modo == 0:
                     st = step_v*O[i]; t = tp_v*O[i]
+                elif modo == 2:
+                    st = step_v; t = tp_v
                 else:
                     st = step_v*ATR[i]; t = tp_v*ATR[i]
                 if risco > 0:
@@ -140,7 +153,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                 # preço de execução do lado: compra fecha no bid, venda fecha no ask
                 if s == 0:
                     if b < a:  # queda: novos níveis e stop
-                        while n[s] > 0 and b + sp <= nxt[s]:
+                        while n[s] > 0 and not nova_barra and b + sp <= nxt[s]:
                             if n[s] < nmax and margem_ok(lots, ent, n, bal, lots[s, n[s]-1]*mult, b, sp):
                                 lots[s, n[s]] = lots[s, n[s]-1]*mult; ent[s, n[s]] = nxt[s]; n[s] += 1
                                 nxt[s] -= step[s]
@@ -160,7 +173,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                             bal += pnl; res[nres] = pnl; nres += 1; n[s] = 0
                 else:
                     if b > a:
-                        while n[s] > 0 and b >= nxt[s]:
+                        while n[s] > 0 and not nova_barra and b >= nxt[s]:
                             if n[s] < nmax and margem_ok(lots, ent, n, bal, lots[s, n[s]-1]*mult, b, sp):
                                 lots[s, n[s]] = lots[s, n[s]-1]*mult; ent[s, n[s]] = nxt[s]; n[s] += 1
                                 nxt[s] += step[s]
@@ -225,12 +238,12 @@ class Dados:
     def rodar(self, ini=0, fim=None, **p):
         fim = len(self.C) if fim is None else fim
         a = dict(modo=1, step_v=1.0, tp_v=1.0, mult=1.0, nmax=6, risco=0.02, lote_fixo=0.0, bal0=10000.0,
-                 filtro_rsi=0, filtro_tend=0, filtro_vol=0.0, eq_stop=0.0, h_ini=0, h_fim=24, sexta_fecha=0, slip=0.05)
+                 filtro_rsi=0, filtro_tend=0, filtro_vol=0.0, eq_stop=0.0, h_ini=0, h_fim=24, sexta_fecha=0, slip=0.05, nova_barra=0)
         a.update(p)
         return simular(self.O, self.H, self.L, self.C, self.SP, *self.ind, self.hora, self.dow, ini, fim,
                        a['modo'], a['step_v'], a['tp_v'], a['mult'], a['nmax'], a['risco'], a['lote_fixo'], a['bal0'],
                        a['filtro_rsi'], a['filtro_tend'], a['filtro_vol'], a['eq_stop'], a['h_ini'], a['h_fim'],
-                       a['sexta_fecha'], a['slip'])
+                       a['sexta_fecha'], a['slip'], a['nova_barra'])
 
 
 # Réplica: lote do .set do RedDragon (FixedLot1 = 0,1); pip = US$0,10 é suposição

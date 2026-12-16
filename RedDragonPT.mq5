@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| RedDragonPT.mq5  (v1.11)                                         |
+//| RedDragonPT.mq5  (v1.12)                                         |
 //| Reprodução em português da lógica de grade do RedDragon v1.03    |
 //| (Logic 1), feita a partir dos parâmetros que o usuário usa.      |
 //| NÃO é o código original: o RedDragon só existe compilado (.ex5), |
@@ -36,10 +36,12 @@
 //|    Arquivos comuns\MesaTrading\RedDragonPT_<conta>.csv           |
 //|                                                                  |
 //| Nenhum modo tem vantagem comprovada. Não use com dinheiro real.  |
-//| Compilado no MetaEditor com 0 erros (16/12/2026).               |
+//| Compilado no MetaEditor com 0 erros (16/12/2026). v1.12: pip  |
+//| = 1 ponto (US$0,01), confirmado no histórico real do RedDragon: |
+//| alvo US$0,20 do preço médio, passo US$0,22, lote x1,59.         |
 //+------------------------------------------------------------------+
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.11"
+#property version   "1.12"
 #property description "Grade estilo RedDragon em português: modo original ou protegido, com painel, botões e travas."
 
 #include <Trade\Trade.mqh>
@@ -58,7 +60,7 @@ input double InpAlvoPips          = 20;    // Alvo da cesta em pips a partir do 
 input double InpPassoPips         = 22;    // Distância entre ordens em pips (Pipstep)
 input double InpMultOriginal      = 1.59;  // Multiplicador do lote (LotExponent)
 input int    InpNiveisOriginal    = 40;    // Máximo de ordens por lado (MaxTrades)
-input double InpValorPip          = 0.10;  // Quanto vale 1 pip em preço (0,10 = 10 pontos no ouro com 2 casas)
+input double InpValorPip          = 0.01;  // Quanto vale 1 pip em preço (0,01 = 1 ponto; confirmado no histórico real do RedDragon)
 input double InpPararLucroPct     = 50.0;  // Para de operar quando o lucro chegar a esta % do depósito (StopIfProfitPercent; 0 = nunca)
 input bool   InpNovaBarra         = true;  // Só abre ordens no primeiro tick de cada vela do gráfico (NextBarOpen)
 input int    InpDesvioPontos      = 10;    // Desvio de preço aceito na execução, em pontos (slip)
@@ -793,7 +795,7 @@ void AtualizarPainel()
    string moeda = AccountInfoString(ACCOUNT_CURRENCY);
    string motivo = MotivoPausa();
    string estado = (motivo == "") ? "OPERANDO" : "PAUSADO (" + motivo + ")";
-   Rotulo(PFX + "l0", x, y, "RedDragonPT 1.11  |  Modo: " + (protegido ? "Protegido" : "ORIGINAL (sem stop)") +
+   Rotulo(PFX + "l0", x, y, "RedDragonPT 1.12  |  Modo: " + (protegido ? "Protegido" : "ORIGINAL (sem stop)") +
           "  |  " + estado, motivo == "" ? clrLimeGreen : clrOrange);
    Rotulo(PFX + "l1", x, y + 16, LinhaCesta(0), clrWhite);
    Rotulo(PFX + "l2", x, y + 32, LinhaCesta(1), clrWhite);

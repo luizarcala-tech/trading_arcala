@@ -1,21 +1,22 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **0.12**
+Versão atual: **1.0** (em teste; evolução da 0.10, não da 0.12). A melhor versão testada no MT5 até agora é a 0.10.
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
 
 | Versão | Data | O que mudou |
 |---|---|---|
+| 1.0 | 16/12/2026 | Lote A, partindo do código da 0.10 (as regras de entrada e saída são idênticas): tamanho da operação por risco %, alvo em US$ ou alvo em % (`InpModoTamanho`); perda do dia sobre o patrimônio do início do dia (`InpPerdaDiaPatrimonio`, desligada); sinal no tempo do gráfico (`InpTempo` = Atual, padrão H4 fixo) com trava `InpTempoMinimo` (H1); aviso na tela quando o lote fica abaixo do mínimo da corretora (`InpAvisoLote`). Não leva stop móvel, filtro EMA nem meta do dia. Não compilada ainda. Teste: `BlueDragon_v1.00_Teste.set` deve repetir a 0.10 |
 | 0.12 | 16/12/2026 | O sinal, o ATR e a EMA seguem o tempo do gráfico (`InpTempo` = Atual), como no RedDragon. Trava `InpTempoMinimo` (padrão H1): abaixo dela o robô não abre, porque em M5 a simulação zerou a conta e em M15/M30 a queda passou de 30%. Preset novo `H4Fixo` (sinal sempre no H4). Pesquisa em `tools/pesquisa_bluedragon_012.py` |
 | 0.11 | 16/12/2026 | Tamanho da operação por risco %, por alvo em US$ ou por alvo em % (`InpModoTamanho`); meta do dia em % ou US$ (fecha e pausa até o dia seguinte; desligada por padrão porque piorou os testes); perda e meta do dia medidas sobre o patrimônio do início do dia; filtro EMA200 do H4 ligado; stop móvel de 4 ATR depois do zero a zero ligado; zero a zero cobre o swap já pago; botão Retomar libera a meta/perda do dia; painel mais largo. Presets `Padrao`, `AlvoUSD`, `MetaDia`, `Conservador`, `Classico010`. Pesquisa em `tools/pesquisa_bluedragon_011.py` |
 | 0.10 | 16/12/2026 | Primeira versão: rompimento do canal de 20 velas H4, stop 2 ATR, alvo 3x o stop, zero a zero em 1x o risco, stop móvel opcional, lote pelo risco (1%), travas, painel e CSV. Compilou e rodou no Testador do usuário (01/11 a 15/12/2026: 9 operações, fator de lucro 1,19, +1,0%) |
 
 ## Como usar (resumo)
 
-1. Copie `BlueDragon_v0.12.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
-2. Tire a versão anterior do gráfico antes de ligar a 0.12 (as duas usam o mesmo número mágico).
-3. Para usar um preset: na aba Entradas (ou Parâmetros do Testador), clique em "Carregar" e escolha o `BlueDragon_v0.12_*.set`.
+1. Copie `BlueDragon_v1.00.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
+2. Tire a versão anterior do gráfico antes de ligar a 1.0 (as duas usam o mesmo número mágico).
+3. Para usar um preset: na aba Entradas (ou Parâmetros do Testador), clique em "Carregar" e escolha o `BlueDragon_v1.00_*.set`.
 4. Testador: XAUUSD, tempo **H4** (o tempo escolhido no Testador vira o tempo do sinal), "Cada tick baseado em ticks reais" (ou "OHLC em M1"), depósito 50000 USD, alavancagem 1:200, lucro em pips desmarcado, de 01/01/2019 a 15/12/2026.
 5. Só depois de passar no Testador: 3 meses em demo antes de dinheiro real.
 
@@ -54,11 +55,24 @@ Cada uma foi melhor em 5 dos 10 anos: a 0.12 perdeu menos em 2018, 2019 e 2022 e
 
 A 0.10 é a versão de referência (a melhor no Testador). Os presets de teste ficam em `presets/testes_v0.10/` e usam o `BlueDragon_v0.10.mq5` original, sem mudar o código. Instruções e critérios em `presets/testes_v0.10/LEIAME_Testes_BlueDragon_v0.10.md`.
 
-## Roteiro da próxima versão (0.13, ainda não feita; dono pediu em 16/12/2026)
+## Parâmetros novos da 1.0
 
-Base: código da 0.10. Toda opção nova vem desligada, para a 0.13 repetir a 0.10 exatamente no Testador; depois liga uma por vez e fica só o que melhorar 2017-2021 e 2022-2026.
-1. Tamanho por alvo em US$ ou em % (além de risco %).
-2. Perda do dia medida sobre o patrimônio do início do dia.
-3. Zero a zero cobrindo o swap já pago (testar).
-4. Sinal no tempo do gráfico (opcional, pedido do dono para deixar o robô mais ativo e controlar na mão), com H4 fixo como padrão e trava mínima H1.
-Fora: stop móvel 4 ATR, filtro EMA200, meta do dia (só se pedida, desligada).
+| Parâmetro | Padrão | O que faz |
+|---|---|---|
+| `InpModoTamanho` | Risco % | Risco % = perde `InpRiscoPct` no stop. Alvo em US$ = ganha `InpAlvoUSD` no alvo (risco = alvo / `InpAlvoRR`). Alvo em % = ganha `InpAlvoPct` do saldo no alvo. O robô calcula o lote. Recusa a entrada se o risco passar de 5% do saldo |
+| `InpPerdaDiaPatrimonio` | não | A perda do dia (`InpPerdaDiariaPct`) é medida sobre o patrimônio do primeiro tick do dia, com a posição aberta. Desligada = como a 0.10 |
+| `InpTempo` / `InpTempoMinimo` | H4 / H1 | Atual = o tempo do gráfico. Abaixo do mínimo o robô nem liga (mensagem no Diário). Atual no mínimo = sem trava |
+| `InpAvisoLote` | sim | Alerta na tela (no Testador, só no Diário) quando o lote calculado fica abaixo do mínimo, dizendo quanto o lote mínimo arrisca |
+
+## Teste da 1.0 (um preset só)
+
+Rode `BlueDragon_v1.00_Teste.set` no mesmo período e depósito dos testes da 0.10 (XAUUSD, **H4**, 01/01/2017 a 15/12/2026, US$500 mil, Forward Não). Ele liga todas as novidades do lote A em modo equivalente (alvo 3% com alvo 3x = risco 1%; tempo Atual = H4; perda do dia sobre patrimônio). Esperado: as mesmas operações e o mesmo resultado do Teste0_Base da 0.10 (496 operações, +51,5%, PF 1,16, queda 22,7%). Pode haver pouca diferença se a perda do dia por patrimônio disparar em algum dia. Diferença grande = defeito, corrigir antes da 1.1.
+
+## Roteiro da 1.1 (lotes B e C; dono pediu em 16/12/2026)
+
+Cada item entra desligado, é ligado um por vez, e só fica o que melhorar 2017-2021 e 2022-2026 (PF >= 1,2, queda < 20%).
+1. Zero a zero cobrindo o swap já pago (na 0.12 levou a saída de -0,08R para +0,01R).
+2. Evitar segurar posição na noite do swap triplo, ou limitar o swap pago (hipótese; checar o dia do swap triplo do ouro na Pepperstone).
+3. Valores de zero a zero (1,5/2), canal (30/55) e alvo (2,5/4), conforme os testes da 0.10 que faltam (stop móvel e stop 2,5 ATR já reprovados).
+4. Painel com risco em US$ da operação aberta; perda semanal máxima.
+Fora: stop móvel 4 ATR, filtro EMA200, meta do dia.

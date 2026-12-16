@@ -1,27 +1,32 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **0.10**
+Versão atual: **0.11**
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
-Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`.
+Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
 
 | Versão | Data | O que mudou |
 |---|---|---|
-| 0.10 | 16/12/2026 | Primeira versão: rompimento do canal de 20 velas H4 a favor da tendência, stop 2 ATR gravado na ordem, alvo 3x o stop (3 para 1), zero a zero quando o fechamento anda 1x o risco a favor (+ folga de 30 pontos), stop móvel opcional, lote pelo risco (1%), travas (perda diária, margem, spread, notícias, horário, sexta), painel com botões e CSV. Presets `Padrao`, `StopMovel`, `Conservador`. Ainda não compilado |
+| 0.11 | 16/12/2026 | Tamanho da operação por risco %, por alvo em US$ ou por alvo em % (`InpModoTamanho`); meta do dia em % ou US$ (fecha e pausa até o dia seguinte; desligada por padrão porque piorou os testes); perda e meta do dia medidas sobre o patrimônio do início do dia; filtro EMA200 do H4 ligado; stop móvel de 4 ATR depois do zero a zero ligado; zero a zero cobre o swap já pago; botão Retomar libera a meta/perda do dia; painel mais largo. Presets `Padrao`, `AlvoUSD`, `MetaDia`, `Conservador`, `Classico010`. Pesquisa em `tools/pesquisa_bluedragon_011.py` |
+| 0.10 | 16/12/2026 | Primeira versão: rompimento do canal de 20 velas H4, stop 2 ATR, alvo 3x o stop, zero a zero em 1x o risco, stop móvel opcional, lote pelo risco (1%), travas, painel e CSV. Compilou e rodou no Testador do usuário (01/11 a 15/12/2026: 9 operações, fator de lucro 1,19, +1,0%) |
 
 ## Como usar (resumo)
 
-1. Copie `BlueDragon_v0.10.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
-2. Para usar um preset: na janela do robô (ou na aba Parâmetros do Testador), clique com o botão direito ou em "Carregar" e escolha o `BlueDragon_v0.10_*.set` onde você salvou. Se a pasta `MQL5\Presets` não existir, pode criá-la.
-3. Testador: XAUUSD, modelo "Cada tick baseado em ticks reais", depósito 50000 USD, alavancagem 1:200, de 01/01/2019 a 15/12/2026. O tempo gráfico do teste não importa: o sinal usa `InpTempo` (H4).
-4. Só depois de passar no Testador: 3 meses em demo antes de dinheiro real.
+1. Copie `BlueDragon_v0.11.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
+2. Tire a versão 0.10 do gráfico antes de ligar a 0.11 (as duas usam o mesmo número mágico).
+3. Para usar um preset: na aba Entradas (ou Parâmetros do Testador), clique em "Carregar" e escolha o `BlueDragon_v0.11_*.set`.
+4. Testador: XAUUSD, "Cada tick baseado em ticks reais" (ou "OHLC em M1"), depósito 50000 USD, alavancagem 1:200, lucro em pips desmarcado, de 01/01/2019 a 15/12/2026.
+5. Só depois de passar no Testador: 3 meses em demo antes de dinheiro real.
 
-## O que cada parâmetro principal faz
+## Parâmetros novos da 0.11
 
 | Parâmetro | Padrão | O que faz |
 |---|---|---|
-| `InpStopATR` | 2,0 | Distância do stop = 2 x ATR(14) do H4. Com US$50 mil e risco 1%, o lote fica perto de 0,06 a 0,08 (ATR H4 de 2026 ~US$30 a 63) |
-| `InpAlvoRR` | 3,0 | Alvo = 3 x a distância do stop (3 para 1). 0 = sem alvo (sai só pelo stop) |
-| `InpZeroAZeroR` | 1,0 | Quando uma vela H4 fecha 1x o risco a favor, o stop vai para a entrada + `InpFolgaPontos`. 0 = desliga |
-| `InpTrailATR` | 0 | Depois do zero a zero, o stop sobe junto com o preço a X ATR do fechamento. 0 = desliga |
-| `InpRiscoPct` | 1,0 | Quanto do saldo perde se o stop for atingido |
+| `InpModoTamanho` | Risco % | Risco % = perde `InpRiscoPct` no stop. Alvo em US$ = ganha `InpAlvoUSD` no alvo. Alvo em % = ganha `InpAlvoPct` do saldo no alvo. O robô calcula lote e stop sozinho |
+| `InpAlvoUSD` | 1500 | Ganho de cada operação no modo alvo em US$. O risco no stop é esse valor dividido por `InpAlvoRR` |
+| `InpAlvoPct` | 3,0 | Ganho de cada operação no modo alvo em %, sobre o saldo |
+| `InpMetaDiaPct` / `InpMetaDiaUSD` | 0 / 0 | Meta do dia. Ao atingir, fecha a posição e pausa até o dia seguinte. 0 = desligada |
+| `InpPerdaDiariaPct` | 3,0 | Perda do dia que fecha e pausa, medida sobre o patrimônio do início do dia |
+| `InpFiltroEMA` / `InpEMAPeriodo` | sim / 200 | Compra só acima da EMA200 do H4, venda só abaixo |
+| `InpTrailATR` | 4,0 | Depois do zero a zero, o stop acompanha o preço a 4 ATR do fechamento |
+| `InpZeroCobreSwap` | sim | O zero a zero sobe a folga para cobrir o swap já pago |

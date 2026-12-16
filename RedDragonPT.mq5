@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| RedDragonPT.mq5  (v1.12)                                         |
+//| RedDragonPT.mq5  (v1.13)                                         |
 //| Reprodução em português da lógica de grade do RedDragon v1.03    |
 //| (Logic 1), feita a partir dos parâmetros que o usuário usa.      |
 //| NÃO é o código original: o RedDragon só existe compilado (.ex5), |
@@ -39,9 +39,12 @@
 //| Compilado no MetaEditor com 0 erros (16/12/2026). v1.12: pip  |
 //| = 1 ponto (US$0,01), confirmado no histórico real do RedDragon: |
 //| alvo US$0,20 do preço médio, passo US$0,22, lote x1,59.         |
+//| v1.13: janela de horário para cestas novas, stop da cesta e      |
+//| proteção de equity opcionais no modo original, NextBarOpen nos   |
+//| dois modos, preset Candidato113 (melhor de 100 cenários).        |
 //+------------------------------------------------------------------+
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.12"
+#property version   "1.13"
 #property description "Grade estilo RedDragon em português: modo original ou protegido, com painel, botões e travas."
 
 #include <Trade\Trade.mqh>
@@ -62,7 +65,7 @@ input double InpMultOriginal      = 1.59;  // Multiplicador do lote (LotExponent
 input int    InpNiveisOriginal    = 40;    // Máximo de ordens por lado (MaxTrades)
 input double InpValorPip          = 0.01;  // Quanto vale 1 pip em preço (0,01 = 1 ponto; confirmado no histórico real do RedDragon)
 input double InpPararLucroPct     = 50.0;  // Para de operar quando o lucro chegar a esta % do depósito (StopIfProfitPercent; 0 = nunca)
-input bool   InpNovaBarra         = true;  // Só abre ordens no primeiro tick de cada vela do gráfico (NextBarOpen)
+input bool   InpNovaBarra         = true;  // Só abre ordens no primeiro tick de cada vela do gráfico (NextBarOpen; desde a 1.13 vale nos dois modos)
 input int    InpDesvioPontos      = 10;    // Desvio de preço aceito na execução, em pontos (slip)
 
 input group "Modo protegido"
@@ -96,6 +99,12 @@ input double InpPerdaDiariaPct    = 0;     // Perda do dia (% do saldo do iníci
 input int    InpNoticiaMinAntes   = 0;     // Não abre ordens X minutos antes de notícia de alto impacto do USD
 input int    InpNoticiaMinDepois  = 0;     // ... nem X minutos depois
 input int    InpTentativas        = 3;     // Tentativas quando a corretora recusa a ordem por preço
+
+input group "Horário e travas extras (1.13)"
+input int    InpHoraInicio        = 0;     // Hora do servidor a partir da qual abre cestas novas
+input int    InpHoraFim           = 24;    // Hora do servidor em que para de abrir cestas novas (as abertas seguem)
+input double InpStopCestaOrigPct  = 0;     // Modo original: fecha a cesta se a perda dela passar desta % do saldo (0 = desliga)
+input double InpEquityOrigPct     = 0;     // Modo original: fecha tudo se o patrimônio cair esta % abaixo do saldo (0 = desliga)
 
 input group "Painel e registro"
 input bool   InpPainel            = true;  // Mostrar painel e botões no gráfico
@@ -208,6 +217,8 @@ int OnInit()
    mult   = protegido ? InpMultiplicador : InpMultOriginal;
    if(niveis < 1 || niveis > 100 || mult < 1.0 || mult > 3.0 || InpValorPip <= 0 ||
       InpTentativas < 1 || InpTentativas > 10 ||
+      InpHoraInicio < 0 || InpHoraFim > 24 || InpHoraInicio >= InpHoraFim ||
+      InpStopCestaOrigPct < 0 || InpEquityOrigPct < 0 ||
       (protegido && (InpPassoATR <= 0 || InpAlvoATR <= 0 || InpRiscoCestaPct <= 0 || InpRiscoCestaPct > 10)) ||
       (!protegido && (InpLoteInicial <= 0 || InpPassoPips <= 0 || InpAlvoPips <= 0)))
    {
@@ -462,10 +473,11 @@ bool PodeAbrirCesta(int lado, double atr)
       if(lado == 0 && rsi > InpRSIAlto)  return(false);
       if(lado == 1 && rsi < InpRSIBaixo) return(false);
    }
-   if(!protegido) return(true);
-
    MqlDateTime t;
    TimeToStruct(TimeCurrent(), t);
+   if(t.hour < InpHoraInicio || t.hour >= InpHoraFim) return(false);
+   if(!protegido) return(true);
+
    if(InpFecharSexta && t.day_of_week == 5 && t.hour >= 18) return(false);
    if(InpFecharSexta && t.day_of_week == 6) return(false);
    if(InpFiltroTendencia)
@@ -585,13 +597,31 @@ void OnTick()
          return;
       }
    }
-   else if(!metaAtingida && InpPararLucroPct > 0 && deposito > 0 &&
-           patrimonio >= deposito * (1.0 + InpPararLucroPct / 100.0))
+   else
    {
-      FecharLado(-1, "meta de lucro sobre o depósito");
-      metaAtingida = true;
-      SalvarPausas();
-      return;
+      // Travas opcionais do modo original (desligadas = igual ao RedDragon)
+      if(InpEquityOrigPct > 0 && patrimonio < saldo * (1.0 - InpEquityOrigPct / 100.0) && LotesAbertos() > 0)
+      {
+         FecharLado(-1, "proteção de equity (original)");
+         return;
+      }
+      if(InpStopCestaOrigPct > 0)
+      {
+         for(int s = 0; s < 2; s++)
+         {
+            double v, m, e, u, f;
+            if(Cesta(s, v, m, e, u, f) > 0 && f <= -saldo * InpStopCestaOrigPct / 100.0)
+               FecharLado(s, "stop da cesta (original)");
+         }
+      }
+      if(!metaAtingida && InpPararLucroPct > 0 && deposito > 0 &&
+         patrimonio >= deposito * (1.0 + InpPararLucroPct / 100.0))
+      {
+         FecharLado(-1, "meta de lucro sobre o depósito");
+         metaAtingida = true;
+         SalvarPausas();
+         return;
+      }
    }
 
    // Perda diária
@@ -619,7 +649,7 @@ void OnTick()
    datetime velaAtual = iTime(_Symbol, _Period, 0);
    bool velaNova = (velaAtual != ultimaVela);
    ultimaVela = velaAtual;
-   if(!protegido && InpNovaBarra && !velaNova) bloqueado = true;
+   if(InpNovaBarra && !velaNova) bloqueado = true;
 
    for(int lado = 0; lado < 2; lado++)
    {
@@ -795,7 +825,7 @@ void AtualizarPainel()
    string moeda = AccountInfoString(ACCOUNT_CURRENCY);
    string motivo = MotivoPausa();
    string estado = (motivo == "") ? "OPERANDO" : "PAUSADO (" + motivo + ")";
-   Rotulo(PFX + "l0", x, y, "RedDragonPT 1.12  |  Modo: " + (protegido ? "Protegido" : "ORIGINAL (sem stop)") +
+   Rotulo(PFX + "l0", x, y, "RedDragonPT 1.13  |  Modo: " + (protegido ? "Protegido" : ((InpStopCestaOrigPct > 0 || InpEquityOrigPct > 0) ? "ORIGINAL com travas" : "ORIGINAL (sem stop)")) +
           "  |  " + estado, motivo == "" ? clrLimeGreen : clrOrange);
    Rotulo(PFX + "l1", x, y + 16, LinhaCesta(0), clrWhite);
    Rotulo(PFX + "l2", x, y + 32, LinhaCesta(1), clrWhite);

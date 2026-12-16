@@ -36,7 +36,7 @@
 //|    Arquivos comuns\MesaTrading\RedDragonPT_<conta>.csv           |
 //|                                                                  |
 //| Nenhum modo tem vantagem comprovada. Não use com dinheiro real.  |
-//| Ainda não foi compilado num MT5 real.                            |
+//| Compilado no MetaEditor com 0 erros (16/12/2026).               |
 //+------------------------------------------------------------------+
 #property copyright "Mesa de pesquisa de trading"
 #property version   "1.11"

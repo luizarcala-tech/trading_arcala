@@ -14,8 +14,9 @@
 //|  4. Lote calculado para perder no máximo 0,5% do saldo no stop.  |
 //|  5. Se ainda estiver aberta, fecha às 23h50.                     |
 //|                                                                  |
-//| Ainda não foi compilado num MT5 real: compile, rode no Testador  |
-//| de Estratégias e depois em conta demo antes de usar dinheiro.    |
+//| ATENÇÃO: em 2026 ganhou, mas no histórico de mai/2011 a jun/2018 |
+//| (tools/historico_ouro.py) perdeu em 6 de 8 anos (PF 0,86).       |
+//| Não use com dinheiro real. Ainda não foi compilado num MT5 real. |
 //+------------------------------------------------------------------+
 #property copyright "Mesa de pesquisa de trading"
 #property version   "1.00"

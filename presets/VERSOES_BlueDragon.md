@@ -49,3 +49,20 @@ Resultado das regras da 0.11 por tempo gráfico (2011-2018, fuso +2h, risco 1%, 
 | 0.12 preset `Padrao` | +14,2% | 1,06 | 30,3% | 437 | +0,05R | +0,03R |
 
 Cada uma foi melhor em 5 dos 10 anos: a 0.12 perdeu menos em 2018, 2019 e 2022 e ganhou mais em 2025 e 2026, mas a 0.10 ganhou muito mais nos anos bons (2020: +23,9% contra +5,5%; 2021: +7,0% contra -9,9%). Nas operações que as duas fizeram, o stop móvel de 4 ATR trocou 11 alvos de +3R por saídas de ~+0,1R; o filtro EMA200 tirou 166 entradas da 0.10 (média -0,04R) e abriu 107 outras (média -0,19R). Na simulação 2011-2018 as duas empatavam (+56% e +58%). Conclusão: usar o preset `Classico010` até um teste mostrar o contrário. Leitura dos relatórios: `ler_relatorio.py` na pasta `robos/painel/` do projeto.
+
+## Presets de teste para melhorar as regras da 0.10 (16/12/2026)
+
+Todos partem do `Classico010` com o sinal fixo no H4 (`InpTempo` = H4) e mudam uma coisa só. O robô continua o mesmo 0.12.
+
+| Preset | O que muda | Por quê |
+|---|---|---|
+| `Teste0_Base` | nada (regras da 0.10) | referência; deve repetir o teste da 0.10 |
+| `Teste1_ZeroSwap` | `InpZeroCobreSwap` = sim | o swap levou ~41R de ~90R; zero a zero da 0.10 deu -0,08R em média |
+| `Teste2a_SoStopMovel` | `InpTrailATR` = 4 | separar o efeito do stop móvel |
+| `Teste2b_SoEMA` | `InpFiltroEMA` = sim | separar o efeito do filtro EMA200 |
+| `Teste3a_Stop25` / `Teste3b_Stop3` | `InpStopATR` 2,5 / 3 | stop mais largo dilui o swap |
+| `Teste4a_Zero15` / `Teste4b_Zero2` | `InpZeroAZeroR` 1,5 / 2 | menos operações devolvidas no zero a zero |
+| `Teste5a_Canal30` / `Teste5b_Canal55` | `InpCanal` 30 / 55 | tendências maiores |
+| `Otimizacao` | stop 2-3, zero a zero 1-2, canal 20-50 (36 combinações) | só depois dos testes simples |
+
+Como rodar cada um: XAUUSD, de 01/01/2017 a 15/12/2026, "Cada tick baseado em ticks reais", depósito 50000 USD, alavancagem 1:200. Em Configurações, "Forward" = 1/2 (o Testador mostra 2017-2021 e 2022-2026 separados). Aceitar uma mudança só se melhorar as duas metades contra o `Teste0_Base` e o fator de lucro ficar em 1,2 ou mais. Na otimização, use o algoritmo "Completo lento" e o modelo "OHLC em M1" para ir mais rápido; confirme as melhores com ticks reais.

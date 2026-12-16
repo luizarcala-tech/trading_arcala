@@ -1,10 +1,11 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v0.11)                                          |
+//| BlueDragon.mq5  (v0.12)                                          |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
 //| REGRA                                                            |
-//|  1. Sinal no tempo gráfico InpTempo (padrão H4), só com a vela   |
+//|  1. Sinal no tempo gráfico do próprio gráfico (InpTempo = Atual, |
+//|     como o RedDragon) ou num tempo fixo; só com a vela           |
 //|     fechada: fechou acima da máxima das InpCanal velas           |
 //|     anteriores = compra; abaixo da mínima = venda.               |
 //|     Filtro (padrão ligado): compra só acima da EMA200 do mesmo   |
@@ -24,6 +25,13 @@
 //|     InpMetaDiaPct% ou InpMetaDiaUSD no dia, fecha e pausa até    |
 //|     o dia seguinte. A perda diária funciona igual, para baixo.   |
 //|                                                                  |
+//| TEMPO DO GRÁFICO (0.12, tools/pesquisa_bluedragon_012.py)        |
+//|  Regras da 0.11, 2011-2018 com fuso +2h, custo US$0,17:          |
+//|   M5 -0,05R (zerou a conta) | M15 +0,05R, queda 34% |            |
+//|   M30 +0,08R, queda 32% | H1 +0,10R, queda 16% |                 |
+//|   H2 +0,11R, queda 15% | H4 +0,15R, queda 12% | D1 0,00R.        |
+//|  Por isso o robô não abre abaixo de InpTempoMinimo (padrão H1).  |
+//|                                                                  |
 //| PESQUISA (tools/pesquisa_bluedragon_011.py, velas M5)            |
 //|  As velas H4 dependem do fuso do servidor: testei com o          |
 //|  histórico em UTC e deslocado 1, 2 e 3 horas.                    |
@@ -37,8 +45,8 @@
 //|  testado aqui: rode no Testador antes de usar.                   |
 //+------------------------------------------------------------------+
 #property copyright "Mesa de pesquisa de trading"
-#property version   "0.11"
-#property description "Blue Dragon 0.11: rompimento a favor da tendência com stop, alvo 3x, zero a zero, stop móvel e meta do dia."
+#property version   "0.12"
+#property description "Blue Dragon 0.12: rompimento a favor da tendência com stop, alvo 3x, zero a zero, stop móvel e meta do dia."
 
 #include <Trade\Trade.mqh>
 
@@ -50,7 +58,8 @@ enum ENUM_TAMANHO
 };
 
 input group "Sinal"
-input ENUM_TIMEFRAMES InpTempo     = PERIOD_H4; // Tempo gráfico do sinal
+input ENUM_TIMEFRAMES InpTempo     = PERIOD_CURRENT; // Tempo gráfico do sinal (Atual = o do gráfico)
+input ENUM_TIMEFRAMES InpTempoMinimo = PERIOD_H1; // Não abre se o tempo do sinal for menor que este (Atual = sem mínimo)
 input int    InpCanal             = 20;    // Velas do canal (máxima/mínima anteriores)
 input int    InpATRPeriodo        = 14;    // Períodos do ATR
 input bool   InpCompras           = true;  // Operar compras
@@ -97,9 +106,10 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "0.11"
+#define VERSAO "0.12"
 
 CTrade   trade;
+ENUM_TIMEFRAMES tf = PERIOD_H4; // tempo do sinal em uso (o do gráfico quando InpTempo = Atual)
 int      hATR = INVALID_HANDLE;
 int      hEMA = INVALID_HANDLE;
 datetime diaRef = 0;          // início do dia de referência da meta/perda
@@ -167,7 +177,11 @@ int OnInit()
       Print("BlueDragon: parâmetros inválidos.");
       return(INIT_PARAMETERS_INCORRECT);
    }
-   hATR = iATR(_Symbol, InpTempo, InpATRPeriodo);
+   tf = (InpTempo == PERIOD_CURRENT) ? (ENUM_TIMEFRAMES)_Period : InpTempo;
+   if(TempoAbaixoDoMinimo())
+      PrintFormat("BlueDragon: tempo %s abaixo do mínimo %s; o robô não vai abrir posições. Nos testes, tempos curtos perderam.",
+                  NomeTempo(), EnumToString(InpTempoMinimo));
+   hATR = iATR(_Symbol, tf, InpATRPeriodo);
    if(hATR == INVALID_HANDLE)
    {
       Print("BlueDragon: não consegui criar o ATR.");
@@ -175,7 +189,7 @@ int OnInit()
    }
    if(InpFiltroEMA)
    {
-      hEMA = iMA(_Symbol, InpTempo, InpEMAPeriodo, 0, MODE_EMA, PRICE_CLOSE);
+      hEMA = iMA(_Symbol, tf, InpEMAPeriodo, 0, MODE_EMA, PRICE_CLOSE);
       if(hEMA == INVALID_HANDLE)
       {
          Print("BlueDragon: não consegui criar a EMA.");
@@ -191,7 +205,7 @@ int OnInit()
    liberadoDia = (datetime)(long)GVGet("liberadoDia", 0);
    patrimonioDia = GVGet("patrimonioDia", 0);
    AtualizarDia();
-   ultimaVela  = iTime(_Symbol, InpTempo, 0);   // não entra no meio de uma vela já começada
+   ultimaVela  = iTime(_Symbol, tf, 0);   // não entra no meio de uma vela já começada
    Registrar("inicio", -1, 0, 0, "versao " + VERSAO);
    if(InpPainel) CriarPainel();
    EventSetTimer(1);
@@ -334,8 +348,8 @@ string TextoTamanho()
 bool Canal(double &maxima, double &minima)
 {
    double hi[], lo[];
-   if(CopyHigh(_Symbol, InpTempo, 2, InpCanal, hi) != InpCanal) return(false);
-   if(CopyLow(_Symbol, InpTempo, 2, InpCanal, lo) != InpCanal) return(false);
+   if(CopyHigh(_Symbol, tf, 2, InpCanal, hi) != InpCanal) return(false);
+   if(CopyLow(_Symbol, tf, 2, InpCanal, lo) != InpCanal) return(false);
    maxima = hi[0]; minima = lo[0];
    for(int i = 1; i < InpCanal; i++)
    {
@@ -348,7 +362,7 @@ bool Canal(double &maxima, double &minima)
 double FechamentoAnterior()
 {
    double c[];
-   if(CopyClose(_Symbol, InpTempo, 1, 1, c) != 1) return(0.0);
+   if(CopyClose(_Symbol, tf, 1, 1, c) != 1) return(0.0);
    return(c[0]);
 }
 
@@ -413,8 +427,15 @@ bool PertoDeNoticia()
    return(agora >= proxNoticia - InpNoticiaMinAntes * 60 && agora <= proxNoticia + InpNoticiaMinDepois * 60);
 }
 
+bool TempoAbaixoDoMinimo()
+{
+   if(InpTempoMinimo == PERIOD_CURRENT) return(false);
+   return(PeriodSeconds(tf) < PeriodSeconds(InpTempoMinimo));
+}
+
 string MotivoPausa()
 {
+   if(TempoAbaixoDoMinimo()) return("tempo " + NomeTempo() + " abaixo do mínimo");
    if(pausaManual) return("pausado no botão");
    if(pausaDiaAte > TimeCurrent()) return(motivoPausaDia);
    if(PertoDeNoticia()) return("perto de notícia");
@@ -586,7 +607,7 @@ void OnTick()
       FecharTudo("fechamento de sexta");
 
    // Tudo o mais só na virada da vela do sinal
-   datetime vela = iTime(_Symbol, InpTempo, 0);
+   datetime vela = iTime(_Symbol, tf, 0);
    if(vela == 0 || vela == ultimaVela) { if(InpPainel) AtualizarPainel(); return; }
    ultimaVela = vela;
 
@@ -691,7 +712,7 @@ void CriarPainel()
 
 string NomeTempo()
 {
-   string s = EnumToString(InpTempo);
+   string s = EnumToString(tf);
    StringReplace(s, "PERIOD_", "");
    return(s);
 }

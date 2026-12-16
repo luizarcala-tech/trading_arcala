@@ -1,9 +1,11 @@
-# RedDragonPT: como instalar, administrar e testar
+# RedDragonPT 1.13: como instalar, administrar e testar
+
+Versão deste manual: **1.13** (16/12/2026). O arquivo do robô é `RedDragonPT_v1.13.mq5` e os presets são `RedDragonPT_v1.13_*.set`.
 
 Nenhum modo tem vantagem comprovada nos testes. Use só em conta demo.
 
 ## Instalar
-1. Copie `RedDragonPT.mq5` para `MQL5\Experts` (no MT5: Arquivo → Abrir pasta de dados).
+1. Copie `RedDragonPT_v1.13.mq5` para `MQL5\Experts` (no MT5: Arquivo → Abrir pasta de dados).
 2. Abra no MetaEditor e compile (F7). Se aparecer erro, mande o texto do erro.
 3. Copie os arquivos `.set` desta pasta para `MQL5\Presets`.
 4. Arraste o robô para um gráfico XAUUSD M1. Na aba Entradas, clique em "Carregar" e escolha um preset.

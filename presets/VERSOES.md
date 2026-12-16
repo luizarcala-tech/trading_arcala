@@ -1,5 +1,7 @@
 # RedDragonPT: histórico de versões
 
+Versão atual: **1.13**
+
 Regra: toda mudança no RedDragonPT sobe a versão (`#property version`, cabeçalho e painel) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`.
 

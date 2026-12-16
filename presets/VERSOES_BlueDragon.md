@@ -1,5 +1,7 @@
 # Blue Dragon: histórico de versões
 
+Versão atual: **0.10**
+
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`.
 
@@ -9,8 +11,8 @@ Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`.
 
 ## Como usar (resumo)
 
-1. Copie `BlueDragon.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
-2. Para usar um preset: na janela do robô (ou na aba Parâmetros do Testador), clique com o botão direito ou em "Carregar" e escolha o `.set` onde você salvou. Se a pasta `MQL5\Presets` não existir, pode criá-la.
+1. Copie `BlueDragon_v0.10.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
+2. Para usar um preset: na janela do robô (ou na aba Parâmetros do Testador), clique com o botão direito ou em "Carregar" e escolha o `BlueDragon_v0.10_*.set` onde você salvou. Se a pasta `MQL5\Presets` não existir, pode criá-la.
 3. Testador: XAUUSD, modelo "Cada tick baseado em ticks reais", depósito 50000 USD, alavancagem 1:200, de 01/01/2019 a 15/12/2026. O tempo gráfico do teste não importa: o sinal usa `InpTempo` (H4).
 4. Só depois de passar no Testador: 3 meses em demo antes de dinheiro real.
 

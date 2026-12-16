@@ -1,93 +1,64 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v0.12)                                          |
+//| BlueDragon.mq5  (v0.13)                                          |
+//| 0.13 = código da 0.10 (a melhor no seu Testador) + duas chaves  |
+//| de teste DESLIGADAS: InpFiltroEMA e InpZeroCobreSwap. Com o     |
+//| padrão, opera exatamente como a 0.10. Os recursos da 0.11/0.12  |
+//| (alvo em US$, meta do dia, tempo do gráfico) ficaram de fora.   |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
 //| REGRA                                                            |
-//|  1. Sinal no tempo gráfico do próprio gráfico (InpTempo = Atual, |
-//|     como o RedDragon) ou num tempo fixo; só com a vela           |
+//|  1. Sinal no tempo gráfico InpTempo (padrão H4), só com a vela   |
 //|     fechada: fechou acima da máxima das InpCanal velas           |
 //|     anteriores = compra; abaixo da mínima = venda.               |
-//|     Filtro (padrão ligado): compra só acima da EMA200 do mesmo   |
-//|     tempo gráfico, venda só abaixo.                              |
 //|  2. Entra na abertura da vela seguinte. Uma posição por vez.     |
-//|  3. Stop = InpStopATR x ATR(14), gravado na ordem.               |
-//|     Alvo = InpAlvoRR x o stop (padrão 3 para 1).                 |
-//|  4. Tamanho (InpModoTamanho): perder InpRiscoPct% no stop, OU    |
-//|     ganhar InpAlvoUSD (US$) no alvo, OU ganhar InpAlvoPct% no    |
-//|     alvo. O robô calcula o lote e o resto sozinho.               |
-//|  5. Zero a zero: quando uma vela fecha InpZeroAZeroR vezes o     |
-//|     risco a favor, o stop vai para a entrada + folga (e cobre o  |
-//|     swap já pago, se InpZeroCobreSwap).                          |
-//|  6. Depois do zero a zero, o stop acompanha o preço a            |
-//|     InpTrailATR x ATR do fechamento (padrão 4; 0 = desliga).     |
-//|  7. Meta do dia (opcional, padrão desligada): ao ganhar          |
-//|     InpMetaDiaPct% ou InpMetaDiaUSD no dia, fecha e pausa até    |
-//|     o dia seguinte. A perda diária funciona igual, para baixo.   |
+//|  3. Stop = InpStopATR x ATR(14) do mesmo tempo gráfico, gravado  |
+//|     na ordem. Alvo = InpAlvoRR x o stop (padrão 3 para 1).       |
+//|  4. Zero a zero: quando uma vela fecha InpZeroAZeroR vezes o     |
+//|     risco a favor, o stop vai para a entrada (+ folga de custo). |
+//|  5. Opcional: depois do zero a zero, o stop acompanha o preço a  |
+//|     InpTrailATR x ATR do fechamento (0 = desligado).             |
+//|  6. Lote calculado para perder InpRiscoPct do saldo no stop.     |
 //|                                                                  |
-//| TEMPO DO GRÁFICO (0.12, tools/pesquisa_bluedragon_012.py)        |
-//|  Regras da 0.11, 2011-2018 com fuso +2h, custo US$0,17:          |
-//|   M5 -0,05R (zerou a conta) | M15 +0,05R, queda 34% |            |
-//|   M30 +0,08R, queda 32% | H1 +0,10R, queda 16% |                 |
-//|   H2 +0,11R, queda 15% | H4 +0,15R, queda 12% | D1 0,00R.        |
-//|  Por isso o robô não abre abaixo de InpTempoMinimo (padrão H1).  |
-//|                                                                  |
-//| PESQUISA (tools/pesquisa_bluedragon_011.py, velas M5)            |
-//|  As velas H4 dependem do fuso do servidor: testei com o          |
-//|  histórico em UTC e deslocado 1, 2 e 3 horas.                    |
-//|  0.10 (sem EMA, sem stop móvel): +0,06R a +0,21R por operação,   |
-//|     queda máx até 19%; 2026 +0,26R, +13%.                        |
-//|  0.11 (EMA200 + stop móvel 4 ATR): +0,13R a +0,18R, +53% a +67%  |
-//|     em 2011-2018 com 1%, queda máx 10-12%; 2026 +0,44R, +20%.    |
-//|  Meta do dia piorou em todos os testes (corta os ganhos         |
-//|  grandes): fica desligada por padrão.                            |
-//|  Configuração escolhida vendo todos os períodos. 2019-2025 não   |
-//|  testado aqui: rode no Testador antes de usar.                   |
+//| PESQUISA (tools/pesquisa_bluedragon.py; 720 combinações)         |
+//|  Padrão (H4, canal 20, stop 2 ATR, alvo 3x, zero a zero em 1x),  |
+//|  risco 1% por operação, custo US$0,17 a US$3.700:                |
+//|   - ticks Dukascopy 2011-2018: 357 operações, +0,20R em média,   |
+//|     +93% no total, queda máxima 13%, positivo em 7 de 8 anos.    |
+//|     Com custo de US$0,45: +0,16R, +73%.                          |
+//|   - 2026 (M5 do MT5): 49 operações, +0,22R, +11%, queda 4%.      |
+//|  No H4, 195 de 218 combinações deram lucro nos três períodos.    |
+//|  Pior sequência: 7 a 9 perdas seguidas. Acerto ~45-50%.          |
+//|  Não testado em 2019-2025. Rode no Testador antes de usar.       |
+//|  Testador do usuário (H4, 2017-2026, 1%): +51,5%, PF 1,16.       |
 //+------------------------------------------------------------------+
 #property copyright "Mesa de pesquisa de trading"
-#property version   "0.12"
-#property description "Blue Dragon 0.12: rompimento a favor da tendência com stop, alvo 3x, zero a zero, stop móvel e meta do dia."
+#property version   "0.13"
+#property description "Blue Dragon: rompimento a favor da tendência com stop, alvo 3x e zero a zero."
 
 #include <Trade\Trade.mqh>
 
-enum ENUM_TAMANHO
-{
-   TAMANHO_RISCO_PCT = 0, // Perder X% do saldo no stop
-   TAMANHO_ALVO_USD  = 1, // Ganhar X dólares no alvo
-   TAMANHO_ALVO_PCT  = 2  // Ganhar X% do saldo no alvo
-};
-
 input group "Sinal"
-input ENUM_TIMEFRAMES InpTempo     = PERIOD_CURRENT; // Tempo gráfico do sinal (Atual = o do gráfico)
-input ENUM_TIMEFRAMES InpTempoMinimo = PERIOD_H1; // Não abre se o tempo do sinal for menor que este (Atual = sem mínimo)
+input ENUM_TIMEFRAMES InpTempo     = PERIOD_H4; // Tempo gráfico do sinal
 input int    InpCanal             = 20;    // Velas do canal (máxima/mínima anteriores)
 input int    InpATRPeriodo        = 14;    // Períodos do ATR
 input bool   InpCompras           = true;  // Operar compras
 input bool   InpVendas            = true;  // Operar vendas
-input bool   InpFiltroEMA         = true;  // Compra só acima da EMA e venda só abaixo
-input int    InpEMAPeriodo        = 200;   // Períodos da EMA do filtro (mesmo tempo gráfico)
+input bool   InpFiltroEMA         = false; // TESTE: compra só acima da EMA e venda só abaixo (0.10 = não)
+input int    InpEMAPeriodo        = 200;   // Períodos da EMA do filtro (mesmo tempo do sinal)
 
-input group "Tamanho da operação"
-input ENUM_TAMANHO InpModoTamanho = TAMANHO_RISCO_PCT; // Como calcular o lote
-input double InpRiscoPct          = 1.0;   // Modo risco: % do saldo perdido se o stop for atingido
-input double InpAlvoUSD           = 1500;  // Modo alvo em US$: quanto ganhar se o alvo for atingido
-input double InpAlvoPct           = 3.0;   // Modo alvo em %: % do saldo ganho se o alvo for atingido
-
-input group "Stop e alvo"
+input group "Stop, alvo e risco"
+input double InpRiscoPct          = 1.0;   // % do saldo perdido se o stop for atingido
 input double InpStopATR           = 2.0;   // Stop = X vezes o ATR
 input double InpAlvoRR            = 3.0;   // Alvo = X vezes o stop (0 = sem alvo)
 input double InpZeroAZeroR        = 1.0;   // Leva o stop para a entrada quando andar X vezes o risco a favor (0 = desliga)
 input int    InpFolgaPontos       = 30;    // Folga do zero a zero acima/abaixo da entrada, em pontos (cobre custo)
-input bool   InpZeroCobreSwap     = true;  // Zero a zero também cobre o swap já pago
-input double InpTrailATR          = 4.0;   // Depois do zero a zero, stop acompanha a X ATR do fechamento (0 = desliga)
+input bool   InpZeroCobreSwap     = false; // TESTE: zero a zero sobe a folga para cobrir o swap já pago (0.10 = não)
+input double InpTrailATR          = 0.0;   // Depois do zero a zero, stop acompanha a X ATR do fechamento (0 = desliga)
 input double InpLoteMaxOrdem      = 5.0;   // Lote máximo por ordem (trava)
 
-input group "Meta e perda do dia (0 = desliga)"
-input double InpMetaDiaPct        = 0.0;   // Meta do dia em % do patrimônio do início do dia: fecha e pausa até amanhã
-input double InpMetaDiaUSD        = 0.0;   // Meta do dia em US$: fecha e pausa até amanhã
-input double InpPerdaDiariaPct    = 3.0;   // Perda do dia em % do patrimônio do início do dia: fecha e pausa até amanhã
-
 input group "Travas (0 = desliga)"
+input double InpPerdaDiariaPct    = 3.0;   // Perda do dia (% do saldo do início do dia) que fecha tudo e pausa até amanhã
 input double InpNivelMargemMin    = 300;   // Não abre se o nível de margem ficar abaixo disto (%)
 input int    InpSpreadMaxPontos   = 80;    // Não abre com spread acima disto (pontos)
 input int    InpNoticiaMinAntes   = 0;     // Não abre X minutos antes de notícia forte do USD
@@ -106,16 +77,11 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "0.12"
+#define VERSAO "0.13"
 
 CTrade   trade;
-ENUM_TIMEFRAMES tf = PERIOD_H4; // tempo do sinal em uso (o do gráfico quando InpTempo = Atual)
 int      hATR = INVALID_HANDLE;
 int      hEMA = INVALID_HANDLE;
-datetime diaRef = 0;          // início do dia de referência da meta/perda
-double   patrimonioDia = 0;   // patrimônio no início desse dia
-string   motivoPausaDia = "";
-datetime liberadoDia = 0;     // dia em que o botão Retomar liberou a meta/perda do dia
 bool     pausaManual = false;
 datetime pausaDiaAte = 0;
 datetime ultimaVela = 0;
@@ -159,17 +125,6 @@ void Registrar(string evento, int lado, double lote, double preco, string detalh
 //+------------------------------------------------------------------+
 int OnInit()
 {
-   if(InpModoTamanho != TAMANHO_RISCO_PCT && InpAlvoRR <= 0)
-   {
-      Print("BlueDragon: os modos de alvo em US$ ou % precisam de InpAlvoRR maior que zero.");
-      return(INIT_PARAMETERS_INCORRECT);
-   }
-   if((InpModoTamanho == TAMANHO_ALVO_USD && InpAlvoUSD <= 0) || (InpModoTamanho == TAMANHO_ALVO_PCT && InpAlvoPct <= 0) ||
-      InpMetaDiaPct < 0 || InpMetaDiaUSD < 0 || InpEMAPeriodo < 2)
-   {
-      Print("BlueDragon: parâmetros inválidos.");
-      return(INIT_PARAMETERS_INCORRECT);
-   }
    if(InpCanal < 2 || InpATRPeriodo < 2 || InpRiscoPct <= 0 || InpRiscoPct > 5 || InpStopATR <= 0 ||
       InpAlvoRR < 0 || InpZeroAZeroR < 0 || InpTrailATR < 0 || InpTentativas < 1 || InpTentativas > 10 ||
       InpHoraInicio < 0 || InpHoraFim > 24 || InpHoraInicio >= InpHoraFim)
@@ -177,11 +132,7 @@ int OnInit()
       Print("BlueDragon: parâmetros inválidos.");
       return(INIT_PARAMETERS_INCORRECT);
    }
-   tf = (InpTempo == PERIOD_CURRENT) ? (ENUM_TIMEFRAMES)_Period : InpTempo;
-   if(TempoAbaixoDoMinimo())
-      PrintFormat("BlueDragon: tempo %s abaixo do mínimo %s; o robô não vai abrir posições. Nos testes, tempos curtos perderam.",
-                  NomeTempo(), EnumToString(InpTempoMinimo));
-   hATR = iATR(_Symbol, tf, InpATRPeriodo);
+   hATR = iATR(_Symbol, InpTempo, InpATRPeriodo);
    if(hATR == INVALID_HANDLE)
    {
       Print("BlueDragon: não consegui criar o ATR.");
@@ -189,7 +140,8 @@ int OnInit()
    }
    if(InpFiltroEMA)
    {
-      hEMA = iMA(_Symbol, tf, InpEMAPeriodo, 0, MODE_EMA, PRICE_CLOSE);
+      if(InpEMAPeriodo < 2) { Print("BlueDragon: período da EMA inválido."); return(INIT_PARAMETERS_INCORRECT); }
+      hEMA = iMA(_Symbol, InpTempo, InpEMAPeriodo, 0, MODE_EMA, PRICE_CLOSE);
       if(hEMA == INVALID_HANDLE)
       {
          Print("BlueDragon: não consegui criar a EMA.");
@@ -200,12 +152,7 @@ int OnInit()
    trade.SetDeviationInPoints(20);
    pausaManual = GVGet("pausa", 0) > 0;
    pausaDiaAte = (datetime)(long)GVGet("pausaDiaAte", 0);
-   motivoPausaDia = (GVGet("motivoDia", 0) > 1.5) ? "meta do dia atingida" : "perda diária atingida";
-   diaRef = (datetime)(long)GVGet("diaRef", 0);
-   liberadoDia = (datetime)(long)GVGet("liberadoDia", 0);
-   patrimonioDia = GVGet("patrimonioDia", 0);
-   AtualizarDia();
-   ultimaVela  = iTime(_Symbol, tf, 0);   // não entra no meio de uma vela já começada
+   ultimaVela  = iTime(_Symbol, InpTempo, 0);   // não entra no meio de uma vela já começada
    Registrar("inicio", -1, 0, 0, "versao " + VERSAO);
    if(InpPainel) CriarPainel();
    EventSetTimer(1);
@@ -310,46 +257,21 @@ double AjustarLote(double lote)
    return(MathFloor(lote / passo + 1e-9) * passo);
 }
 
-// Valor em US$ de 1,00 de preço para 1 lote
-double ValorPorPreco()
+double LotePeloRisco(double distStop)
 {
    double tickValor = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
    double tickTam   = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
-   if(tickValor <= 0 || tickTam <= 0) return(0.0);
-   return(tickValor / tickTam);
-}
-
-// Quanto a operação perde se o stop for atingido, conforme o modo de tamanho
-double RiscoEmDinheiro()
-{
-   double saldo = AccountInfoDouble(ACCOUNT_BALANCE);
-   if(InpModoTamanho == TAMANHO_ALVO_USD) return(InpAlvoUSD / InpAlvoRR);
-   if(InpModoTamanho == TAMANHO_ALVO_PCT) return(saldo * InpAlvoPct / 100.0 / InpAlvoRR);
-   return(saldo * InpRiscoPct / 100.0);
-}
-
-double LoteDaOperacao(double distStop)
-{
-   double vpp = ValorPorPreco();
-   if(vpp <= 0 || distStop <= 0) return(0.0);
-   return(RiscoEmDinheiro() / (distStop * vpp));
-}
-
-string TextoTamanho()
-{
-   if(InpModoTamanho == TAMANHO_ALVO_USD)
-      return(StringFormat("alvo US$%.0f (risco US$%.0f)", InpAlvoUSD, RiscoEmDinheiro()));
-   if(InpModoTamanho == TAMANHO_ALVO_PCT)
-      return(StringFormat("alvo %.1f%% (risco %.2f%%)", InpAlvoPct, InpAlvoPct / InpAlvoRR));
-   return(StringFormat("risco %.1f%% (alvo %.1f%%)", InpRiscoPct, InpRiscoPct * InpAlvoRR));
+   if(tickValor <= 0 || tickTam <= 0 || distStop <= 0) return(0.0);
+   double risco = AccountInfoDouble(ACCOUNT_BALANCE) * InpRiscoPct / 100.0;
+   return(risco / (distStop * tickValor / tickTam));
 }
 
 // Máxima e mínima das InpCanal velas antes da última vela fechada
 bool Canal(double &maxima, double &minima)
 {
    double hi[], lo[];
-   if(CopyHigh(_Symbol, tf, 2, InpCanal, hi) != InpCanal) return(false);
-   if(CopyLow(_Symbol, tf, 2, InpCanal, lo) != InpCanal) return(false);
+   if(CopyHigh(_Symbol, InpTempo, 2, InpCanal, hi) != InpCanal) return(false);
+   if(CopyLow(_Symbol, InpTempo, 2, InpCanal, lo) != InpCanal) return(false);
    maxima = hi[0]; minima = lo[0];
    for(int i = 1; i < InpCanal; i++)
    {
@@ -362,35 +284,33 @@ bool Canal(double &maxima, double &minima)
 double FechamentoAnterior()
 {
    double c[];
-   if(CopyClose(_Symbol, tf, 1, 1, c) != 1) return(0.0);
+   if(CopyClose(_Symbol, InpTempo, 1, 1, c) != 1) return(0.0);
    return(c[0]);
 }
 
 datetime InicioDoDia(datetime t) { return(t - (t % 86400)); }
 
-// Guarda o patrimônio no primeiro tique de cada dia (hora do servidor)
-void AtualizarDia()
+double ResultadoDia(double &saldoInicioDia)
 {
-   datetime hoje = InicioDoDia(TimeCurrent());
-   if(hoje == diaRef && patrimonioDia > 0) return;
-   diaRef = hoje;
-   patrimonioDia = AccountInfoDouble(ACCOUNT_EQUITY);
-   GVSet("diaRef", (double)diaRef);
-   GVSet("patrimonioDia", patrimonioDia);
-}
-
-// Resultado do dia = patrimônio agora - patrimônio no início do dia (fechado + aberto)
-double ResultadoDia()
-{
-   return(AccountInfoDouble(ACCOUNT_EQUITY) - patrimonioDia);
-}
-
-double MetaDiaValor()
-{
-   double m = 0.0;
-   if(InpMetaDiaPct > 0) m = patrimonioDia * InpMetaDiaPct / 100.0;
-   if(InpMetaDiaUSD > 0 && (m == 0.0 || InpMetaDiaUSD < m)) m = InpMetaDiaUSD;
-   return(m);
+   double fechado = 0.0;
+   if(HistorySelect(InicioDoDia(TimeCurrent()), TimeCurrent() + 60))
+   {
+      int total = HistoryDealsTotal();
+      for(int i = 0; i < total; i++)
+      {
+         ulong d = HistoryDealGetTicket(i);
+         if(d == 0) continue;
+         if(HistoryDealGetString(d, DEAL_SYMBOL) != _Symbol) continue;
+         if(HistoryDealGetInteger(d, DEAL_MAGIC) != (long)InpMagic) continue;
+         fechado += HistoryDealGetDouble(d, DEAL_PROFIT) + HistoryDealGetDouble(d, DEAL_SWAP) +
+                    HistoryDealGetDouble(d, DEAL_COMMISSION);
+      }
+   }
+   double flut = 0.0;
+   ulong tk = MinhaPosicaoAberta();
+   if(tk > 0) flut = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+   saldoInicioDia = AccountInfoDouble(ACCOUNT_BALANCE) - fechado;
+   return(fechado + flut);
 }
 
 //+------------------------------------------------------------------+
@@ -427,17 +347,10 @@ bool PertoDeNoticia()
    return(agora >= proxNoticia - InpNoticiaMinAntes * 60 && agora <= proxNoticia + InpNoticiaMinDepois * 60);
 }
 
-bool TempoAbaixoDoMinimo()
-{
-   if(InpTempoMinimo == PERIOD_CURRENT) return(false);
-   return(PeriodSeconds(tf) < PeriodSeconds(InpTempoMinimo));
-}
-
 string MotivoPausa()
 {
-   if(TempoAbaixoDoMinimo()) return("tempo " + NomeTempo() + " abaixo do mínimo");
    if(pausaManual) return("pausado no botão");
-   if(pausaDiaAte > TimeCurrent()) return(motivoPausaDia);
+   if(pausaDiaAte > TimeCurrent()) return("perda diária atingida");
    if(PertoDeNoticia()) return("perto de notícia");
    return("");
 }
@@ -493,18 +406,12 @@ void TentarEntrar(int lado, double atr)
    double tp = 0.0;
    if(InpAlvoRR > 0) tp = (lado == 0) ? entrada + InpAlvoRR * dist : entrada - InpAlvoRR * dist;
 
-   double riscoUSD = RiscoEmDinheiro();
-   if(riscoUSD > AccountInfoDouble(ACCOUNT_BALANCE) * 0.05)
-   {
-      Registrar("bloqueada", lado, 0, 0, StringFormat("risco de %.2f passa de 5%% do saldo", riscoUSD));
-      return;
-   }
-   double lote = AjustarLote(LoteDaOperacao(dist));
+   double lote = AjustarLote(LotePeloRisco(dist));
    double maxV = MathMin(SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX), InpLoteMaxOrdem);
    if(lote > maxV) lote = AjustarLote(maxV);
    if(lote < SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN))
    {
-      Registrar("sem_lote", lado, LoteDaOperacao(dist), 0, "saldo pequeno para o risco ou alvo escolhido");
+      Registrar("sem_lote", lado, LotePeloRisco(dist), 0, "saldo pequeno para o risco escolhido");
       return;
    }
    string motivo = "";
@@ -525,23 +432,9 @@ void TentarEntrar(int lado, double atr)
    {
       GVSet("risco", dist);   // distância original do stop, usada no zero a zero
       Registrar("entrada", lado, lote, trade.ResultPrice(),
-                StringFormat("stop %s alvo %s distancia %.2f %s", DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), dist, TextoTamanho()));
+                StringFormat("stop %s alvo %s risco %.2f", DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), dist));
    }
    else Registrar("recusada", lado, lote, 0, trade.ResultRetcodeDescription());
-}
-
-// Preço do zero a zero: entrada + folga (+ swap já pago, convertido em preço)
-double PrecoZeroAZero(ulong tk)
-{
-   if(!PositionSelectByTicket(tk)) return(0.0);
-   int    dir = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1;
-   double e   = PositionGetDouble(POSITION_PRICE_OPEN);
-   double folga = InpFolgaPontos * _Point;
-   double swap = PositionGetDouble(POSITION_SWAP);
-   double vol  = PositionGetDouble(POSITION_VOLUME);
-   double vpp  = ValorPorPreco();
-   if(InpZeroCobreSwap && swap < 0 && vol > 0 && vpp > 0) folga += -swap / (vol * vpp);
-   return(e + dir * folga);
 }
 
 //+------------------------------------------------------------------+
@@ -559,11 +452,21 @@ void GerirPosicao(ulong tk, double atr)
    double c = FechamentoAnterior();
    if(c <= 0) return;
 
+   double folga = InpFolgaPontos * _Point;
+   if(InpZeroCobreSwap)
+   {
+      // soma à folga o swap já pago, convertido em preço
+      double swap = PositionGetDouble(POSITION_SWAP);
+      double vol  = PositionGetDouble(POSITION_VOLUME);
+      double tv   = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
+      double ts   = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
+      if(swap < 0 && vol > 0 && tv > 0 && ts > 0) folga += -swap / (vol * tv / ts);
+   }
    bool noZero = (sl > 0) && ((dir == 1 && sl >= e) || (dir == -1 && sl <= e));
 
    if(InpZeroAZeroR > 0 && !noZero && (c - e) * dir >= InpZeroAZeroR * risco)
    {
-      if(MudarStop(tk, PrecoZeroAZero(tk), "zero a zero")) noZero = true;
+      if(MudarStop(tk, e + dir * folga, "zero a zero")) noZero = true;
    }
    if(InpTrailATR > 0 && noZero && atr > 0)
    {
@@ -579,24 +482,16 @@ void OnTick()
 {
    AtualizarNoticias();
 
-   // Meta e perda do dia (sobre o patrimônio do início do dia)
-   AtualizarDia();
-   if(pausaDiaAte <= TimeCurrent() && patrimonioDia > 0 && liberadoDia != diaRef)
+   // Perda diária
+   if(InpPerdaDiariaPct > 0 && pausaDiaAte <= TimeCurrent())
    {
-      double res = ResultadoDia();
-      double meta = MetaDiaValor();
-      string motivo = "";
-      if(InpPerdaDiariaPct > 0 && res <= -patrimonioDia * InpPerdaDiariaPct / 100.0) motivo = "perda diária atingida";
-      else if(meta > 0 && res >= meta) motivo = "meta do dia atingida";
-      if(motivo != "")
+      double saldoIni;
+      double res = ResultadoDia(saldoIni);
+      if(saldoIni > 0 && res <= -saldoIni * InpPerdaDiariaPct / 100.0)
       {
-         FecharTudo(motivo);
-         motivoPausaDia = motivo;
-         pausaDiaAte = diaRef + 86400;
+         FecharTudo("perda diária");
+         pausaDiaAte = InicioDoDia(TimeCurrent()) + 86400;
          GVSet("pausaDiaAte", (double)pausaDiaAte);
-         GVSet("motivoDia", motivo == "meta do dia atingida" ? 2 : 1);
-         Registrar(motivo == "meta do dia atingida" ? "meta_dia" : "perda_dia", -1, 0, 0,
-                   StringFormat("resultado do dia %.2f", res));
       }
    }
 
@@ -607,7 +502,7 @@ void OnTick()
       FecharTudo("fechamento de sexta");
 
    // Tudo o mais só na virada da vela do sinal
-   datetime vela = iTime(_Symbol, tf, 0);
+   datetime vela = iTime(_Symbol, InpTempo, 0);
    if(vela == 0 || vela == ultimaVela) { if(InpPainel) AtualizarPainel(); return; }
    ultimaVela = vela;
 
@@ -626,7 +521,6 @@ void OnTick()
          double ema = InpFiltroEMA ? Buffer(hEMA, 1) : 0.0;
          if(c > maxima && (!InpFiltroEMA || (ema > 0 && c > ema)))      TentarEntrar(0, atr);
          else if(c < minima && (!InpFiltroEMA || (ema > 0 && c < ema))) TentarEntrar(1, atr);
-         else if(c > maxima || c < minima) Registrar("sem_entrada", c > maxima ? 0 : 1, 0, c, "rompeu contra a EMA" + (string)InpEMAPeriodo);
       }
    }
    if(InpPainel) AtualizarPainel();
@@ -651,7 +545,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
 //| Painel e botões                                                  |
 //+------------------------------------------------------------------+
 #define LINHAS 6
-#define LARGURA 640
+#define LARGURA 470
 
 void Rotulo(string nome, int x, int y, string texto, color cor)
 {
@@ -712,7 +606,7 @@ void CriarPainel()
 
 string NomeTempo()
 {
-   string s = EnumToString(tf);
+   string s = EnumToString(InpTempo);
    StringReplace(s, "PERIOD_", "");
    return(s);
 }
@@ -756,13 +650,12 @@ void AtualizarPainel()
               "  |  Venda se fechar abaixo de " + DoubleToString(minima, _Digits);
    Rotulo(PFX + "l2", x, y + 32, canal, clrSilver);
 
-   double resDia = ResultadoDia();
-   double metaDia = MetaDiaValor();
+   double saldoIni;
+   double resDia = ResultadoDia(saldoIni);
    double saldo = AccountInfoDouble(ACCOUNT_BALANCE), eq = AccountInfoDouble(ACCOUNT_EQUITY);
    double margem = AccountInfoDouble(ACCOUNT_MARGIN);
-   Rotulo(PFX + "l3", x, y + 48, StringFormat("Hoje: %+.2f %s  meta %s  |  Tamanho: %s  |  Margem: %s",
-                                              resDia, AccountInfoString(ACCOUNT_CURRENCY),
-                                              metaDia > 0 ? DoubleToString(metaDia, 0) : "desligada", TextoTamanho(),
+   Rotulo(PFX + "l3", x, y + 48, StringFormat("Hoje: %+.2f %s  |  Risco por operação: %.1f%%  |  Nível de margem: %s",
+                                              resDia, AccountInfoString(ACCOUNT_CURRENCY), InpRiscoPct,
                                               margem > 0 ? DoubleToString(eq / margem * 100.0, 0) + "%" : "-"),
           resDia >= 0 ? clrWhite : clrTomato);
    Rotulo(PFX + "l4", x, y + 64, StringFormat("Saldo %.2f  Patrimônio %.2f  Spread %d pts  ATR %s",
@@ -799,11 +692,6 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
    {
       if(pausaManual || pausaDiaAte > TimeCurrent())
       {
-         if(pausaDiaAte > TimeCurrent())
-         {
-            liberadoDia = diaRef;   // não volta a pausar pela meta/perda até o fim do dia
-            GVSet("liberadoDia", (double)liberadoDia);
-         }
          pausaManual = false; pausaDiaAte = 0;
          Registrar("retomou", -1, 0, 0, "botão");
       }
@@ -820,8 +708,10 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
       ulong tk = MinhaPosicaoAberta();
       if(tk > 0)
       {
+         int dir = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1;
+         double e = PositionGetDouble(POSITION_PRICE_OPEN);
          // só funciona se o preço já estiver além da entrada + folga
-         MudarStop(tk, PrecoZeroAZero(tk), "botão zero a zero");
+         MudarStop(tk, e + dir * InpFolgaPontos * _Point, "botão zero a zero");
       }
    }
    else if(sparam == PFX + "bFecha")

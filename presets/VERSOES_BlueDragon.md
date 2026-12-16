@@ -1,25 +1,26 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **0.12**
+Versão atual: **0.13**
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
 
 | Versão | Data | O que mudou |
 |---|---|---|
+| 0.13 | 16/12/2026 | Volta ao código da 0.10, a melhor no Testador do usuário (2017-2026: +51,5%, PF 1,16, contra +14,2% da 0.12). Só ganhou duas chaves de teste, desligadas: `InpFiltroEMA` e `InpZeroCobreSwap`. Com o padrão opera igual à 0.10. Saíram os recursos da 0.11/0.12 (alvo em US$/%, meta do dia, tempo do gráfico, trava de tempo mínimo). Presets: `Padrao`, `Conservador`, `Teste0_Base` a `Teste5b_Canal55` e `Otimizacao` |
 | 0.12 | 16/12/2026 | O sinal, o ATR e a EMA seguem o tempo do gráfico (`InpTempo` = Atual), como no RedDragon. Trava `InpTempoMinimo` (padrão H1): abaixo dela o robô não abre, porque em M5 a simulação zerou a conta e em M15/M30 a queda passou de 30%. Preset novo `H4Fixo` (sinal sempre no H4). Pesquisa em `tools/pesquisa_bluedragon_012.py` |
 | 0.11 | 16/12/2026 | Tamanho da operação por risco %, por alvo em US$ ou por alvo em % (`InpModoTamanho`); meta do dia em % ou US$ (fecha e pausa até o dia seguinte; desligada por padrão porque piorou os testes); perda e meta do dia medidas sobre o patrimônio do início do dia; filtro EMA200 do H4 ligado; stop móvel de 4 ATR depois do zero a zero ligado; zero a zero cobre o swap já pago; botão Retomar libera a meta/perda do dia; painel mais largo. Presets `Padrao`, `AlvoUSD`, `MetaDia`, `Conservador`, `Classico010`. Pesquisa em `tools/pesquisa_bluedragon_011.py` |
 | 0.10 | 16/12/2026 | Primeira versão: rompimento do canal de 20 velas H4, stop 2 ATR, alvo 3x o stop, zero a zero em 1x o risco, stop móvel opcional, lote pelo risco (1%), travas, painel e CSV. Compilou e rodou no Testador do usuário (01/11 a 15/12/2026: 9 operações, fator de lucro 1,19, +1,0%) |
 
 ## Como usar (resumo)
 
-1. Copie `BlueDragon_v0.12.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
-2. Tire a versão anterior do gráfico antes de ligar a 0.12 (as duas usam o mesmo número mágico).
-3. Para usar um preset: na aba Entradas (ou Parâmetros do Testador), clique em "Carregar" e escolha o `BlueDragon_v0.12_*.set`.
-4. Testador: XAUUSD, tempo **H4** (o tempo escolhido no Testador vira o tempo do sinal), "Cada tick baseado em ticks reais" (ou "OHLC em M1"), depósito 50000 USD, alavancagem 1:200, lucro em pips desmarcado, de 01/01/2019 a 15/12/2026.
+1. Copie `BlueDragon_v0.13.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
+2. Tire a versão anterior do gráfico antes de ligar a 0.13 (todas usam o mesmo número mágico).
+3. Para usar um preset: na aba Entradas (ou Parâmetros do Testador), clique em "Carregar" e escolha o `BlueDragon_v0.13_*.set`.
+4. O sinal é sempre do H4 (`InpTempo`), qualquer que seja o gráfico. Testador: XAUUSD, "Cada tick baseado em ticks reais", depósito 50000 USD, alavancagem 1:200, lucro em pips desmarcado.
 5. Só depois de passar no Testador: 3 meses em demo antes de dinheiro real.
 
-## Parâmetros novos da 0.11
+## Parâmetros novos da 0.11 (na 0.13 só ficaram `InpFiltroEMA`, `InpEMAPeriodo` e `InpZeroCobreSwap`, desligados)
 
 | Parâmetro | Padrão | O que faz |
 |---|---|---|
@@ -32,7 +33,7 @@ Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downlo
 | `InpTrailATR` | 4,0 | Depois do zero a zero, o stop acompanha o preço a 4 ATR do fechamento |
 | `InpZeroCobreSwap` | sim | O zero a zero sobe a folga para cobrir o swap já pago |
 
-## Parâmetros novos da 0.12
+## Parâmetros novos da 0.12 (não existem na 0.13)
 
 | Parâmetro | Padrão | O que faz |
 |---|---|---|
@@ -48,11 +49,11 @@ Resultado das regras da 0.11 por tempo gráfico (2011-2018, fuso +2h, risco 1%, 
 | 0.10 (= preset `Classico010`) | +51,5% | 1,16 | 22,7% | 496 | +0,10R | +0,11R |
 | 0.12 preset `Padrao` | +14,2% | 1,06 | 30,3% | 437 | +0,05R | +0,03R |
 
-Cada uma foi melhor em 5 dos 10 anos: a 0.12 perdeu menos em 2018, 2019 e 2022 e ganhou mais em 2025 e 2026, mas a 0.10 ganhou muito mais nos anos bons (2020: +23,9% contra +5,5%; 2021: +7,0% contra -9,9%). Nas operações que as duas fizeram, o stop móvel de 4 ATR trocou 11 alvos de +3R por saídas de ~+0,1R; o filtro EMA200 tirou 166 entradas da 0.10 (média -0,04R) e abriu 107 outras (média -0,19R). Na simulação 2011-2018 as duas empatavam (+56% e +58%). Conclusão: usar o preset `Classico010` até um teste mostrar o contrário. Leitura dos relatórios: `ler_relatorio.py` na pasta `robos/painel/` do projeto.
+Cada uma foi melhor em 5 dos 10 anos: a 0.12 perdeu menos em 2018, 2019 e 2022 e ganhou mais em 2025 e 2026, mas a 0.10 ganhou muito mais nos anos bons (2020: +23,9% contra +5,5%; 2021: +7,0% contra -9,9%). Nas operações que as duas fizeram, o stop móvel de 4 ATR trocou 11 alvos de +3R por saídas de ~+0,1R; o filtro EMA200 tirou 166 entradas da 0.10 (média -0,04R) e abriu 107 outras (média -0,19R). Na simulação 2011-2018 as duas empatavam (+56% e +58%). Conclusão: voltar às regras da 0.10, o que virou a 0.13. Leitura dos relatórios: `ler_relatorio.py` na pasta `robos/painel/` do projeto.
 
 ## Presets de teste para melhorar as regras da 0.10 (16/12/2026)
 
-Todos partem do `Classico010` com o sinal fixo no H4 (`InpTempo` = H4) e mudam uma coisa só. O robô continua o mesmo 0.12.
+Todos usam a 0.13 (código da 0.10) com o sinal no H4 e mudam uma coisa só em relação ao `Teste0_Base`.
 
 | Preset | O que muda | Por quê |
 |---|---|---|

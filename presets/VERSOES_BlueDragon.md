@@ -85,3 +85,4 @@ Cada item entra desligado, é ligado um por vez, e só fica o que melhorar 2017-
 3. Valores de zero a zero (1,5/2), canal (30/55) e alvo (2,5/4), conforme os testes da 0.10 que faltam (stop móvel e stop 2,5 ATR já reprovados).
 4. Painel com risco em US$ da operação aberta; perda semanal máxima.
 Fora: stop móvel 4 ATR, filtro EMA200, meta do dia.
+Gatilho em 75% do alvo (ideia do dono, simulada em `tools/pesquisa_bluedragon_gatilho.py`): levar o stop para a entrada não muda nada (o zero a zero em 1R já protege; só 12 de 94 operações que chegaram a 75% não bateram o alvo, nenhuma com perda de -1R). Esticar o alvo 25% (3,75R) deu +0,145R contra +0,133R por operação, mas com menos operações (314 contra 359) e retorno médio menor (+51% contra +56%), e melhor em só 2 de 4 fusos. Não entra na 1.1, a menos que o dono peça como opção.

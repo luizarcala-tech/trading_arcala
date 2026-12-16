@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| RedDragonPT.mq5  (v1.10)                                         |
+//| RedDragonPT.mq5  (v1.11)                                         |
 //| Reprodução em português da lógica de grade do RedDragon v1.03    |
 //| (Logic 1), feita a partir dos parâmetros que o usuário usa.      |
 //| NÃO é o código original: o RedDragon só existe compilado (.ex5), |
@@ -8,7 +8,7 @@
 //| podem diferir. Compare os dois no Testador de Estratégias.       |
 //|                                                                  |
 //| MODOS (input InpModo)                                            |
-//| ORIGINAL - parâmetros do RedDragon do usuário: lote 5,0, nova    |
+//| ORIGINAL - parâmetros do .set do RedDragon: lote 0,1, nova       |
 //|   ordem a cada 22 pips contra, lote x1,59 por nível, até 40      |
 //|   ordens por lado, alvo de 20 pips sobre o preço médio, RSI H2   |
 //|   20/80, sem stop, para em +50% do depósito. No teste           |
@@ -39,7 +39,7 @@
 //| Ainda não foi compilado num MT5 real.                            |
 //+------------------------------------------------------------------+
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.10"
+#property version   "1.11"
 #property description "Grade estilo RedDragon em português: modo original ou protegido, com painel, botões e travas."
 
 #include <Trade\Trade.mqh>
@@ -53,13 +53,15 @@ enum EModo
 input EModo  InpModo              = MODO_PROTEGIDO; // Modo de operação
 
 input group "Modo original (valores do RedDragon do usuário)"
-input double InpLoteInicial       = 5.0;   // Lote inicial (Lots)
+input double InpLoteInicial       = 0.1;   // Lote inicial (FixedLot1)
 input double InpAlvoPips          = 20;    // Alvo da cesta em pips a partir do preço médio (TakeProfit)
 input double InpPassoPips         = 22;    // Distância entre ordens em pips (Pipstep)
 input double InpMultOriginal      = 1.59;  // Multiplicador do lote (LotExponent)
 input int    InpNiveisOriginal    = 40;    // Máximo de ordens por lado (MaxTrades)
 input double InpValorPip          = 0.10;  // Quanto vale 1 pip em preço (0,10 = 10 pontos no ouro com 2 casas)
-input double InpPararLucroPct     = 50.0;  // Para de operar quando o lucro chegar a esta % do depósito (0 = nunca)
+input double InpPararLucroPct     = 50.0;  // Para de operar quando o lucro chegar a esta % do depósito (StopIfProfitPercent; 0 = nunca)
+input bool   InpNovaBarra         = true;  // Só abre ordens no primeiro tick de cada vela do gráfico (NextBarOpen)
+input int    InpDesvioPontos      = 10;    // Desvio de preço aceito na execução, em pontos (slip)
 
 input group "Modo protegido"
 input int    InpNiveis            = 5;     // Máximo de ordens por lado
@@ -78,6 +80,8 @@ input group "Comum aos dois modos"
 input bool   InpCompras           = true;  // Abrir cestas de compra
 input bool   InpVendas            = true;  // Abrir cestas de venda
 input bool   InpFiltroRSI         = true;  // RSI(14) de H2: não compra acima do nível alto, não vende abaixo do baixo
+input ENUM_TIMEFRAMES InpRSITempo = PERIOD_H2; // Tempo gráfico do RSI (TimeFrameRsi = 16386 = H2)
+input int    InpRSIPeriodo        = 14;    // Períodos do RSI (não aparece no .set do RedDragon; 14 é suposição)
 input double InpRSIAlto           = 80;    // Nível alto do RSI
 input double InpRSIBaixo          = 20;    // Nível baixo do RSI
 input int    InpSpreadMaxPontos   = 80;    // Não abre ordens com spread acima disto (pontos; 0 = sem limite)
@@ -215,14 +219,14 @@ int OnInit()
    }
    hATR = iATR(_Symbol, PERIOD_H1, 14);
    hEMA = iMA(_Symbol, PERIOD_H1, 200, 0, MODE_EMA, PRICE_CLOSE);
-   hRSI = iRSI(_Symbol, PERIOD_H2, 14, PRICE_CLOSE);
+   hRSI = iRSI(_Symbol, InpRSITempo, InpRSIPeriodo, PRICE_CLOSE);
    if(hATR == INVALID_HANDLE || hEMA == INVALID_HANDLE || hRSI == INVALID_HANDLE)
    {
       Print("RedDragonPT: não consegui criar os indicadores.");
       return(INIT_FAILED);
    }
    trade.SetExpertMagicNumber(InpMagic);
-   trade.SetDeviationInPoints(30);
+   trade.SetDeviationInPoints(InpDesvioPontos);
    for(int s = 0; s < 2; s++) LerCesta(s);
    LerPausas();
 
@@ -608,6 +612,13 @@ void OnTick()
    double atr = Buffer(hATR, 1);
    bool bloqueado = (MotivoPausa() != "");
 
+   // NextBarOpen: só abre ordens no primeiro tick de cada vela do gráfico
+   static datetime ultimaVela = 0;
+   datetime velaAtual = iTime(_Symbol, _Period, 0);
+   bool velaNova = (velaAtual != ultimaVela);
+   ultimaVela = velaAtual;
+   if(!protegido && InpNovaBarra && !velaNova) bloqueado = true;
+
    for(int lado = 0; lado < 2; lado++)
    {
       double vol, medio, extremo, ultimoLote, flut;
@@ -782,7 +793,7 @@ void AtualizarPainel()
    string moeda = AccountInfoString(ACCOUNT_CURRENCY);
    string motivo = MotivoPausa();
    string estado = (motivo == "") ? "OPERANDO" : "PAUSADO (" + motivo + ")";
-   Rotulo(PFX + "l0", x, y, "RedDragonPT 1.10  |  Modo: " + (protegido ? "Protegido" : "ORIGINAL (sem stop)") +
+   Rotulo(PFX + "l0", x, y, "RedDragonPT 1.11  |  Modo: " + (protegido ? "Protegido" : "ORIGINAL (sem stop)") +
           "  |  " + estado, motivo == "" ? clrLimeGreen : clrOrange);
    Rotulo(PFX + "l1", x, y + 16, LinhaCesta(0), clrWhite);
    Rotulo(PFX + "l2", x, y + 32, LinhaCesta(1), clrWhite);

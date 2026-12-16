@@ -75,6 +75,17 @@ def indicadores(df):
     return out.bfill().values.T
 
 @nb.njit(cache=True)
+def margem_ok(lots, ent, n, bal, novo, b, sp):
+    """A corretora recusa a ordem se não houver margem livre (alavancagem 1:500)."""
+    flut = 0.0; marg = 0.0
+    for s in range(2):
+        for k in range(n[s]):
+            if s == 0: flut += lots[s, k]*100*(b - ent[s, k])
+            else: flut += lots[s, k]*100*(ent[s, k] - b - sp)
+            marg += lots[s, k]*100*b/500.0
+    return marg + novo*100*b/500.0 <= bal + flut
+
+@nb.njit(cache=True)
 def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
             modo, step_v, tp_v, mult, nmax, risco, lote_fixo, bal0,
             filtro_rsi, filtro_tend, filtro_vol, eq_stop, h_ini, h_fim, sexta_fecha, slip):
@@ -130,7 +141,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                 if s == 0:
                     if b < a:  # queda: novos níveis e stop
                         while n[s] > 0 and b + sp <= nxt[s]:
-                            if n[s] < nmax:
+                            if n[s] < nmax and margem_ok(lots, ent, n, bal, lots[s, n[s]-1]*mult, b, sp):
                                 lots[s, n[s]] = lots[s, n[s]-1]*mult; ent[s, n[s]] = nxt[s]; n[s] += 1
                                 nxt[s] -= step[s]
                             else:
@@ -150,7 +161,7 @@ def simular(O, H, L, C, SP, RSI, ATR, ATRMED, EMA, H1C, hora, dow, ini, fim,
                 else:
                     if b > a:
                         while n[s] > 0 and b >= nxt[s]:
-                            if n[s] < nmax:
+                            if n[s] < nmax and margem_ok(lots, ent, n, bal, lots[s, n[s]-1]*mult, b, sp):
                                 lots[s, n[s]] = lots[s, n[s]-1]*mult; ent[s, n[s]] = nxt[s]; n[s] += 1
                                 nxt[s] += step[s]
                             else:
@@ -222,6 +233,7 @@ class Dados:
                        a['sexta_fecha'], a['slip'])
 
 
+# Réplica: lote do .set do RedDragon (FixedLot1 = 0,1); pip = US$0,10 é suposição
 REPLICA = dict(modo=0, step_v=2.2/4300, tp_v=2.0/4300, mult=1.59, nmax=40, risco=0, filtro_rsi=1)
 MELHORADA = dict(modo=1, step_v=3, tp_v=2, mult=1.0, nmax=5, risco=0.01, filtro_tend=1, filtro_vol=2.0,
                  eq_stop=0.05, sexta_fecha=1)

@@ -40,3 +40,12 @@ Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downlo
 | `InpTempoMinimo` | H1 | Abaixo deste tempo o robô não abre posições. Atual = sem mínimo |
 
 Resultado das regras da 0.11 por tempo gráfico (2011-2018, fuso +2h, risco 1%, sem swap): M5 -0,05R (zerou a conta), M15 +0,05R (queda 34%), M30 +0,08R (queda 32%), H1 +0,10R (queda 16%), H2 +0,11R (queda 15%), H4 +0,15R (queda 12%), D1 0,00R.
+
+## Testes no MT5 do usuário (Testador, Pepperstone, H4, 01/01/2017 a 15/12/2026, US$500 mil, risco 1%, 2% de ticks reais)
+
+| Versão / preset | Resultado | Fator de lucro | Queda máx do saldo | Operações | Por operação | 2019-2025 |
+|---|---|---|---|---|---|---|
+| 0.10 (= preset `Classico010`) | +51,5% | 1,16 | 22,7% | 496 | +0,10R | +0,11R |
+| 0.12 preset `Padrao` | +14,2% | 1,06 | 30,3% | 437 | +0,05R | +0,03R |
+
+A 0.12 ganhou mais só em 2025 e 2026. Nas operações que as duas fizeram, o stop móvel de 4 ATR trocou 11 alvos de +3R por saídas de ~+0,1R; o filtro EMA200 tirou 166 entradas da 0.10 (média -0,04R) e abriu 107 outras (média -0,19R). Na simulação 2011-2018 as duas empatavam (+56% e +58%). Conclusão: usar o preset `Classico010` até um teste mostrar o contrário. Leitura dos relatórios: `ler_relatorio.py` na pasta `robos/painel/` do projeto.

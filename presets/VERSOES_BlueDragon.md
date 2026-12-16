@@ -68,6 +68,15 @@ A 0.10 é a versão de referência (a melhor no Testador). Os presets de teste f
 
 Rode `BlueDragon_v1.00_Teste.set` no mesmo período e depósito dos testes da 0.10 (XAUUSD, **H4**, 01/01/2017 a 15/12/2026, US$500 mil, Forward Não). Ele liga todas as novidades do lote A em modo equivalente (alvo 3% com alvo 3x = risco 1%; tempo Atual = H4; perda do dia sobre patrimônio). Esperado: as mesmas operações e o mesmo resultado do Teste0_Base da 0.10 (496 operações, +51,5%, PF 1,16, queda 22,7%). Pode haver pouca diferença se a perda do dia por patrimônio disparar em algum dia. Diferença grande = defeito, corrigir antes da 1.1.
 
+## Preteste arrojado da 1.0 (antes de definir a 1.1)
+
+Preset `BlueDragon_v1.00_Preteste.set`: otimiza canal (10 a 60), período do ATR (10 a 20), stop (1,5 a 3 ATR), alvo (2 a 5x) e zero a zero (0 = desligado, até 2x), 1440 combinações, risco fixo em 1%. Como rodar:
+1. Estratégia: BlueDragon_v1.00, XAUUSD, H4, 01/01/2017 a 15/12/2026, depósito US$500 mil, Forward 1/2 (Não = sem separar as metades).
+2. **Otimização: Algoritmo genético** (testa só uma parte das 1440 e usa os núcleos em paralelo). Marque "Complexo máx" ou "Fator de recuperação máx" como critério.
+3. Carregue o preset (aba Parâmetros de entrada, Carregar). Os parâmetros marcados com o visto serão otimizados.
+4. Quando acabar, exporte as abas de resultado e de forward (ou mande print) e me envie.
+Como leio: só vale combinação que melhora as duas metades (2017-2021 e 2022-2026), com PF acima de 1,2 e queda abaixo de 20%, e cujas combinações vizinhas também sejam boas (resultado isolado é sorte). Quanto mais parâmetros otimizados, maior o risco de ajustar ao passado; por isso o preteste só indica direções para a 1.1, e cada candidato precisa de teste separado depois.
+
 ## Roteiro da 1.1 (lotes B e C; dono pediu em 16/12/2026)
 
 Cada item entra desligado, é ligado um por vez, e só fica o que melhorar 2017-2021 e 2022-2026 (PF >= 1,2, queda < 20%).

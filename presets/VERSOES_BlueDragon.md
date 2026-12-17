@@ -178,3 +178,11 @@ Com swap proporcional ao preço e com custo dobrado (spread US$0,50), a 1.11 tam
 1. `Teste0_Igual10`: tudo de novo desligado; tem que repetir a 1.0 (496 operações, +53%).
 2. `Teste1_Recomendado`: a 1.11. Aprovar se PF >= 1,2 e melhor que a 1.0 nas duas metades.
 3. Opcionais, para separar o efeito de cada peça: `Teste2_SoTrava`, `Teste3_DuasSemTrava`, `Teste4_Agressivo` (somada com risco cheio).
+
+## Resultado no MT5: 1.11 Teste1_Recomendado (17/12/2026)
+
+H4, 01/01/2017 a 15/12/2026, US$500 mil, 2% de ticks reais: **+US$304 mil (+61%), PF 1,166, queda do saldo 21,4% (patrimônio 23,1%), 721 posições.** A 1.0 no mesmo teste: +US$266 mil (+53%), PF 1,169, queda 22,3% (23,0%).
+- Mais lucro com o mesmo risco, nas duas metades: 2017-21 +US$83 mil contra +73 mil; 2022-26 +221 mil contra +193 mil; PF igual nas duas. Não passa no PF >= 1,2 (a 1.0 também não). Ano a ano: 5 x 5.
+- A simulação previa +85% e PF 1,22: errou para cima (motor 68,7R contra 55,8R no MT5; a 1.0 no motor fica 9R abaixo do MT5).
+- De onde veio a diferença para a 1.0 (+4,9R): trava de lucro +2,8R (71 zero a zero viraram +0,5R; 14 alvos viraram +0,5R); posição somada +12,8R (297 posições, +0,086R cada sobre o próprio risco); 54 entradas que a 1.0 fazia com risco cheio a 1.11 fez com meio risco porque havia uma posição sobrando (-7,6R); 54 bloqueadas (+5R, a 1.0 perdeu nelas).
+- Fase: demo (o dono pôs a 1.11 na demo em 17/12). Referência do analista trocada para as 721 posições deste teste. Opcional: `Teste4_Agressivo` (somada com risco cheio).

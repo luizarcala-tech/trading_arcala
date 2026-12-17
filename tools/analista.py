@@ -38,6 +38,7 @@ def configurar(robo):
     REGRA['contrato'] = REGRA['contrato'] or 100.0
     REGRA['ponto'] = REGRA['ponto'] or 0.01
     REGRA['risco'] = robo.get('risco_pct', 1) / 100
+    REGRA['risco_cam'] = robo.get('regras', {}).get('risco_camada_pct', 100) / 100   # posição somada (Blue Dragon 1.11: 50%)
     REGRA['queda_max'] = robo.get('limites', {}).get('queda_pct', 15)
     REGRA['perda_dia_max'] = robo.get('limites', {}).get('perda_dia_pct', 3)
 
@@ -232,7 +233,9 @@ def conferir(o, B):
         c['zero'] = ('?', 'sem preços para conferir')
     if o['risco_usd'] == o['risco_usd'] and o['saldo'] > 0:
         rp = o['risco_usd'] / o['saldo'] * 100
-        c['lote'] = ('ok' if abs(rp - REGRA['risco'] * 100) <= 0.3 else 'erro', '%.2f%% do saldo no stop' % rp)
+        alvo = REGRA['risco'] * 100 * (REGRA.get('risco_cam', 1.0) if o.get('camada', 1) > 1 else 1.0)
+        c['lote'] = ('ok' if abs(rp - alvo) <= 0.3 * alvo else 'erro', '%.2f%% do saldo no stop' % rp +
+                     (' (posição somada: %.2f%%)' % alvo if o.get('camada', 1) > 1 else ''))
     else:
         c['lote'] = ('?', 'sem dados')
     if j >= 0:

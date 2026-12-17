@@ -1151,7 +1151,7 @@ function bdCheck(t,B){const C=rbCfg(),out={};const idx=ts=>{const k=ts.slice(0,1
  const pt=10**-(D&&D.dp||2),z=t.stops.find(s=>/zero/i.test(s.det));
  if(!C.zeroR)out.zero=['wa','este robô não usa zero a zero'];else if(z){const fo=(z.preco-t.e)*t.d/pt;out.zero=[Math.abs(fo-C.folgaPts)<=5?'ok':'no',`stop foi para a entrada ${fo>=0?'+':''}${fmt(fo,0)} pontos em ${bdTxtT(z.t)}`]}
  else if(C.canal&&j>=0&&isFinite(t.risco)){let need=null;for(let k=j;k<B.length&&(!t.t1||B[k].t<=t.t1);k++){if(!B[k].forming&&(B[k].c-t.e)*t.d>=C.zeroR*t.risco&&(!t.t1||B[k].t<t.t1.slice(0,13))){need=B[k];break}}out.zero=need?['no',`a vela de ${bdTxtT(need.t)} fechou 1R a favor e o stop não foi para a entrada`]:['ok','não chegou a 1R a favor']}else out.zero=['wa','sem preços para conferir'];
- if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*C.contrato/t.saldo*100;out.lote=[Math.abs(rp-C.risco*100)<=.3?'ok':'no',`${fmt(rp,2)}% do saldo no stop`]}else out.lote=['wa','sem dados'];
+ if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*C.contrato/t.saldo*100;const al=C.risco*100*((t.cam||1)>1?(BD.riscoCam||1):1);out.lote=[Math.abs(rp-al)<=.3*al?'ok':'no',`${fmt(rp,2)}% do saldo no stop${(t.cam||1)>1?` (posição somada: ${fmt(al,2)}%)`:''}`]}else out.lote=['wa','sem dados'];
  return out}
 function bdFaixa(Rs,base,txt){const n=Rs.length;if(!n||!base||!base.length)return'';const BDREF=base;const sims=5000,so=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(let k=0;k<sims;k++){let s=0;for(let i=0;i<n;i++)s+=BDREF[Math.floor(rnd()*BDREF.length)];so.push(s)}so.sort((a,b)=>a-b);

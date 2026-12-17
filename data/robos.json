@@ -1,0 +1,38 @@
+{
+ "sobre": "Cadastro dos robôs da Mesa. Só regras, fase e próximo passo: nunca resultado da conta, login ou senha (o repositório é público). Padrão em docs/PADRAO_ROBOS.md.",
+ "fases": ["ideia", "simulação", "testador", "demo", "real", "reprovado"],
+ "robos": [
+  {
+   "id": "bluedragon", "nome": "Blue Dragon", "versao": "1.0", "arquivo": "BlueDragon.mq5", "magic": 20261219,
+   "csv": "BlueDragon_", "ativo": "XAUUSD", "tempo": "H4", "estilo": "Segue a tendência: rompimento do canal",
+   "familia": "posicao_unica", "fase": "testador",
+   "proximo": "Passo 0: teste da 1.0 no Testador (2017-2026). Depois, 3 meses de demo com o analista semanal.",
+   "regras": {"tipo": "rompimento_canal", "canal": 20, "atr": 14, "stop_atr": 2, "alvo_rr": 3, "zero_r": 1, "folga_pts": 30, "ponto": 0.01, "contrato": 100},
+   "risco_pct": 1, "limites": {"queda_pct": 15, "perda_dia_pct": 3},
+   "esperado": {"R_op": 0.10, "ops_mes": 4.2, "fonte": "Testador, H4, 2017 a 15/12/2026, 496 operações (regras da 0.10 = 1.0)"},
+   "referencia": "data/referencia_bluedragon.json",
+   "pesquisa": ["tools/pesquisa_bluedragon.py", "tools/pesquisa_bluedragon_011.py", "tools/pesquisa_bluedragon_012.py", "tools/pesquisa_bluedragon_virada.py"]
+  },
+  {
+   "id": "reddragonpt", "nome": "RedDragon PT", "versao": "1.13", "arquivo": "RedDragonPT.mq5", "magic": 20261218,
+   "csv": "RedDragonPT_", "ativo": "XAUUSD", "tempo": "M1", "estilo": "Grade com preço médio (cópia do RedDragon)",
+   "familia": "grade", "fase": "reprovado",
+   "proximo": "Nenhum cenário lucrou nos 3 períodos de teste. Fica só como estudo.",
+   "risco_pct": 1, "limites": {"queda_pct": 15, "perda_dia_pct": 3}, "pesquisa": ["tools/pesquisa_grade.py", "tools/cenarios_113.py"]
+  },
+  {
+   "id": "gradeprotegida", "nome": "Grade Protegida", "versao": "1.00", "arquivo": "GradeProtegida.mq5", "magic": 20261217,
+   "csv": "GradeProtegida_", "ativo": "XAUUSD", "tempo": "H1", "estilo": "Grade com stop da cesta",
+   "familia": "grade", "fase": "reprovado",
+   "proximo": "Perdeu em 7 de 8 anos (2011-2018). Fica só como estudo.",
+   "risco_pct": 1, "limites": {"queda_pct": 15, "perda_dia_pct": 3}, "pesquisa": ["tools/pesquisa_grade.py"]
+  },
+  {
+   "id": "ourofaixa", "nome": "Ouro Faixa", "versao": "1.00", "arquivo": "OuroFaixa.mq5", "magic": 20261216,
+   "csv": "OuroFaixa_", "ativo": "XAUUSD", "tempo": "M5", "estilo": "Rompimento da faixa da madrugada",
+   "familia": "posicao_unica", "fase": "reprovado",
+   "proximo": "Ganhou em 2026, perdeu em 6 de 8 anos (2011-2018). Fica só como estudo.",
+   "risco_pct": 0.5, "limites": {"queda_pct": 15, "perda_dia_pct": 3}, "pesquisa": ["tools/pesquisa_ouro.py", "tools/historico_ouro.py"]
+  }
+ ]
+}

@@ -284,6 +284,19 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 <div data-v="robo">
 <style>#bdEq{height:220px}.ok{color:#5ccfa8}.no{color:#ff7d7d}.wa{color:#f2a65a}#bdOps table,#bdHist table,#bdChk table{width:100%;border-collapse:collapse}#bdOps td,#bdOps th,#bdHist td,#bdHist th,#bdChk td,#bdChk th{padding:6px 8px;border-bottom:1px solid #1f3558;text-align:left;font-size:14px}</style>
 <section class="w">
+  <h2>Meus robôs</h2>
+  <p class="mut sm">O funil: ideia, simulação, testador, demo, real. Um robô só sobe de fase quando passa no critério da fase (padrão em <code>docs/PADRAO_ROBOS.md</code>). Melhoria proposta recomeça na simulação, e nada muda num robô em demo ou real sem a sua aprovação.</p>
+  <div id="rbFunil" class="row"></div>
+  <div id="rbLista" class="scroll"></div>
+</section>
+<section class="w">
+  <h2>Resultados por robô</h2>
+  <p class="mut sm">Envie o Excel de resultados: o relatório da conta do MT5 (Histórico, botão direito, Relatório, Excel), o relatório do Testador ou a sua planilha com uma coluna que diz o robô (Robô, Expert, Comentário ou Mágico) e uma com o resultado (Lucro). O robô é reconhecido pelo nome ou pelo número mágico do cadastro. Fica só neste navegador e nunca vai para o GitHub.</p>
+  <div class="row"><label class="f">Excel ou CSV<input type="file" id="rbF" accept=".xlsx,.csv,.txt"></label> <button id="rbClr" type="button">Apagar resultados</button></div>
+  <p class="sm" id="rbMsg"></p>
+  <div id="rbRes" class="scroll"></div>
+</section>
+<section class="w">
   <h2>Blue Dragon 1.0: sinal agora</h2>
   <p class="mut sm">As mesmas regras do robô: rompimento pelo fechamento do canal de 20 velas H4, entrada na abertura da vela seguinte, stop de 2 ATR(14) H4, alvo de 3 vezes o stop e stop na entrada (+30 pontos) quando uma vela fecha 1 vez o risco a favor. A decisão de operar na mão é sua.</p>
   <p class="sm" id="bdDados"></p>
@@ -294,8 +307,8 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 </section>
 <section class="w">
   <h2>Diário do robô</h2>
-  <p class="mut sm">Na demo, o robô grava cada ação em <code>BlueDragon_NUMERODACONTA.csv</code>, dentro de <code>%APPDATA%\MetaQuotes\Terminal\Common\Files\MesaTrading</code>. Envie esse arquivo aqui. Ele fica só neste navegador e nunca vai para o GitHub.</p>
-  <div class="row"><label class="f">Arquivo do robô (CSV)<input type="file" id="bdF" accept=".csv,.txt,text/csv,text/plain"></label> <button id="bdClr" type="button">Apagar diário do robô</button></div>
+  <p class="mut sm">Na demo, cada robô grava suas ações em <code>NOMEDOROBO_NUMERODACONTA.csv</code> (por exemplo <code>BlueDragon_123456.csv</code>), dentro de <code>%APPDATA%\MetaQuotes\Terminal\Common\Files\MesaTrading</code>. Envie esse arquivo aqui: o robô é reconhecido pelo nome do arquivo. Ele fica só neste navegador e nunca vai para o GitHub.</p>
+  <div class="row"><label class="f">Robô<select id="bdSel"></select></label> <label class="f">Arquivo do robô (CSV)<input type="file" id="bdF" accept=".csv,.txt,text/csv,text/plain"></label> <button id="bdClr" type="button">Apagar diário do robô</button></div>
   <p class="sm" id="bdMsg"></p>
   <div id="bdRes"></div>
   <svg id="bdEq"></svg>
@@ -305,7 +318,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
   <h3>Operações</h3>
   <div id="bdOps" class="scroll"></div>
   <h3>Agente analista semanal</h3>
-  <p class="mut sm">Todo sábado de manhã o Claude lê este mesmo arquivo do robô, faz os 6 itens da conferência (inclusive entrada contra a abertura da vela e swap), compara com a faixa esperada e manda um relatório na conversa do projeto, com sugestões. Sugestão é só proposta: antes de virar versão, ela é testada no histórico e fora da amostra, e você aprova.</p>
+  <p class="mut sm">Todo sábado de manhã o Claude lê os arquivos dos robôs em demo ou real e o Excel de resultados, faz os 6 itens da conferência (inclusive entrada contra a abertura da vela e swap), compara com a faixa esperada e manda um relatório na conversa do projeto, com sugestões. Sugestão é só proposta: antes de virar versão, ela é testada no histórico e fora da amostra, e você aprova.</p>
 </section>
 </div>
 
@@ -570,7 +583,7 @@ function draw(svg,series,o){if(!svg)return;o=o||{};const W=svg.clientWidth||600,
 const tlabel=i=>{const d=D.times?new Date(D.times[i]):new Date(Date.now()-TF[S.tf]*(D.N-1-i)*6e4);return isNaN(d)?String(i):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
 
 /* ---------- navegação ---------- */
-const VIEWS=[['operar','Operar','Posso? Qual? Como?'],['descobrir','Descobrir','Ideias, testes, setups'],['proteger','Proteger','Regras, trava, cenários'],['aprender','Aprender','Ordens, lições, diário'],['resultados','Resultados','Ganhos e retorno'],['robo','Robô','Blue Dragon 1.0']];
+const VIEWS=[['operar','Operar','Posso? Qual? Como?'],['descobrir','Descobrir','Ideias, testes, setups'],['proteger','Proteger','Regras, trava, cenários'],['aprender','Aprender','Ordens, lições, diário'],['resultados','Resultados','Ganhos e retorno'],['robo','Robôs','Funil, resultados, diário']];
 function show(){document.querySelectorAll('[data-v]').forEach(e=>e.classList.toggle('on',e.dataset.v===S.view));tabs();render()}
 function tabs(){const ap=approved().length,ks=kill(),cl=closed().length;
  const em={operar:S.light||'',descobrir:`${ap} setup${ap===1?'':'s'} aprovado${ap===1?'':'s'}`,proteger:ks.block?'Trava ativa':`Hoje: ${money(ks.rDay,1)}`,aprender:`${cl} trade${cl===1?'':'s'} no diário`,resultados:S.resTxt||'',robo:S.bdTxt||''};
@@ -1021,7 +1034,7 @@ function bdSim(B){const pt=10**-(D.dp||2),folga=BD.folgaPts*pt,tr=[],end=B.lengt
    if(hs||ht){const x=hs?pos.sl:pos.tp;tr.push({...pos,x,t1:b.t,R:(x-pos.e)*pos.d/pos.r,why:hs?(pos.be?'zero a zero':'stop'):'alvo'});pos=null}}}
  return{tr,pos}}
 function bdTxtT(t){return String(t).replace('T',' ').slice(0,16)}
-function robo(){const B=bdH4(),real=S.custom&&D.times;
+function robo(){rbFunil();rbResultados();const B=bdH4(),real=S.custom&&D.times;
  $('bdDados').innerHTML=real?`<span class="ok">Preços reais do MT5</span>, ${B.length} velas H4 até ${esc(bdTxtT(B[B.length-1].t))} (horário da corretora). Não é ao vivo.`:'<span class="no">Atenção: preços simulados.</span> O sinal abaixo é só um exemplo. Carregue os preços do MT5 para valer.';
  const s=bdSim(B),dp=D.dp||2,f=v=>fmt(v,dp),closedB=B.filter(b=>!b.forming),L=closedB[closedB.length-1];let h='';
  if(s.pos){const p=s.pos;h=`<p class="big">${p.d>0?'Compra':'Venda'} aberta desde ${esc(bdTxtT(p.t))}</p><p>Entrada ${f(p.e)} · stop ${f(p.sl)}${p.be?' (já na entrada)':''} · alvo ${f(p.tp)} · risco ${f(p.r)} por unidade.</p><p class="mut sm">Pelas regras, o robô estaria nessa posição agora e não abriria outra.</p>`}
@@ -1039,21 +1052,89 @@ function bdTrades(R){const tr=[];let cur=null;for(const r of R){
   else if(r.ev==='stop'&&cur&&!cur.t1)cur.stops.push(r);
   else if(r.ev==='fechou'&&cur&&!cur.t1){cur.t1=r.t;cur.x=r.preco;const m=r.det.match(/resultado\s+(-?[\d.]+)/i);cur.res=m?+m[1]:r.saldo-cur.saldo;cur.why=r.det.split(';')[0];cur=null}}
  return tr}
-function bdCheck(t,B){const out={};const idx=ts=>{const k=ts.slice(0,10)+'T'+String(+ts.slice(11,13)-(+ts.slice(11,13))%4).padStart(2,'0');return B.findIndex(b=>b.k===k)};const j=B.length?idx(t.t):-1,p=j>0?B[j-1]:null;
- out.regra=p&&p.mx!=null?((t.d>0?p.c>p.mx:p.c<p.mn)?['ok','fechou fora do canal']:['no',`a vela anterior fechou em ${fmt(p.c,2)}, dentro do canal`]):['wa','sem preços desse período na Mesa'];
- if(isFinite(t.risco)){const rs=Math.abs(t.sl-t.e),ra=Math.abs(t.tp-t.e),q=ra/(t.risco||1);let ok=Math.abs(q-BD.alvoRR)<.15&&Math.abs(rs-t.risco)/t.risco<.1,txt=`alvo ${fmt(q,2)}x o stop`;
-  if(p&&p.atr){const a=t.risco/p.atr;txt+=`, stop ${fmt(a,2)} ATR`;if(Math.abs(a-BD.stopATR)>.3)ok=false}out.stop=[ok?'ok':'no',txt]}else out.stop=['wa','detalhe da entrada sem stop e alvo'];
+/* ---------- ROBÔS: cadastro, funil e Excel de resultados ---------- */
+let ROBOS=[{id:'bluedragon',nome:'Blue Dragon',versao:'1.0',csv:'BlueDragon_',magic:20261219,ativo:'XAUUSD',tempo:'H4',estilo:'Segue a tendência: rompimento do canal',familia:'posicao_unica',fase:'testador',proximo:'Teste da 1.0 no Testador, depois 3 meses de demo.',regras:{tipo:'rompimento_canal',canal:20,atr:14,stop_atr:2,alvo_rr:3,zero_r:1,folga_pts:30,contrato:100},risco_pct:1,limites:{queda_pct:15,perda_dia_pct:3},esperado:{R_op:.1,ops_mes:4.2},referencia:'data/referencia_bluedragon.json'}];
+const FASES=['ideia','simulação','testador','demo','real','reprovado'],ORD=['real','demo','testador','simulação','ideia','reprovado'],REFS={};S.bdId=S.bdId||'bluedragon';
+fetch('data/robos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.robos&&j.robos.length){ROBOS=j.robos;try{if(S.view==='robo')robo()}catch(e){}}}).catch(()=>{});
+const rbN=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const rbGet=id=>ROBOS.find(r=>r.id===id);
+const rbKey=id=>id==='bluedragon'?'mesa.bd':'mesa.robo.'+id;
+function rbAchar(txt,magic){if(magic!=null&&isFinite(magic)){const r=ROBOS.find(r=>r.magic&&+r.magic===+magic);if(r)return r.id}
+ const t=rbN(txt);if(!t)return null;const r=ROBOS.find(r=>[r.id,r.nome,r.csv].some(k=>{k=rbN(k);return k&&t.startsWith(k)}));return r?r.id:null}
+function rbCfg(){const r=rbGet(S.bdId)||ROBOS[0],g=r.regras||{};return{canal:g.tipo==='rompimento_canal',alvoRR:g.alvo_rr,stopATR:g.stop_atr,zeroR:g.zero_r,folgaPts:g.folga_pts||30,contrato:g.contrato||100,risco:(r.risco_pct||1)/100,ddMax:(r.limites||{}).queda_pct||15,diaMax:(r.limites||{}).perda_dia_pct||3,esp:(r.esperado||{}).R_op}}
+function rbRef(id){const r=rbGet(id);if(!r||!r.referencia)return null;if(REFS[id])return REFS[id].ok?REFS[id]:null;
+ REFS[id]={};fetch(r.referencia,{cache:'no-cache'}).then(x=>x.ok?x.json():null).then(j=>{if(j&&j.ops){REFS[id]={ok:1,liq:j.ops.map(x=>x[0]),preco:j.ops.map(x=>x[1]),meses:j.meses};try{if(S.view==='robo')robo()}catch(e){}}}).catch(()=>{});return null}
+function rbSel(){const ids=ROBOS.filter(r=>r.familia!=='grade'||localStorage.getItem(rbKey(r.id))).map(r=>r.id);if(!ids.includes(S.bdId))ids.unshift(S.bdId);
+ $('bdSel').innerHTML=ids.map(id=>{const r=rbGet(id);let tem='';try{tem=localStorage.getItem(rbKey(id))?' · com arquivo':''}catch(e){}return`<option value="${esc(id)}"${id===S.bdId?' selected':''}>${esc(r?r.nome+' '+r.versao:id)}${tem}</option>`}).join('')}
+function rbFunil(){const n=f=>ROBOS.filter(r=>r.fase===f).length;
+ $('rbFunil').innerHTML=FASES.map(f=>`<span class="card sm" style="padding:6px 10px;margin:0 6px 6px 0;display:inline-block"><b>${n(f)}</b> ${esc(f)}</span>`).join('');
+ $('rbLista').innerHTML=`<table><tr><th>Robô</th><th>Estilo</th><th>Ativo</th><th>Fase</th><th>Próximo passo</th></tr>${ROBOS.slice().sort((a,b)=>ORD.indexOf(a.fase)-ORD.indexOf(b.fase)).map(r=>`<tr><td><b>${esc(r.nome)}</b> ${esc(r.versao)}</td><td>${esc(r.estilo||'')}</td><td>${esc((r.ativo||'')+' '+(r.tempo||''))}</td><td class="${r.fase==='reprovado'?'no':r.fase==='demo'||r.fase==='real'?'ok':'wa'}">${esc(r.fase)}</td><td class="sm">${esc(r.proximo||'')}</td></tr>`).join('')}</table>`}
+/* leitor de .xlsx sem biblioteca: zip + DecompressionStream */
+async function rbXlsx(buf){const b=new Uint8Array(buf),dv=new DataView(buf);let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('arquivo .xlsx inválido');const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const F={};const dec=new TextDecoder();
+ for(let k=0;k<n;k++){const m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),nm=dec.decode(b.subarray(p+46,p+46+nl));F[nm]={m,cs,lo};p+=46+nl+xl+cl}
+ const txt=u=>u[0]===0xFF&&u[1]===0xFE?new TextDecoder('utf-16le').decode(u.subarray(2)):u[0]===0xFE&&u[1]===0xFF?new TextDecoder('utf-16be').decode(u.subarray(2)):dec.decode(u).replace(/^\uFEFF/,'');
+ const get=async nm=>{const f=F[nm];if(!f)return null;const ln=dv.getUint16(f.lo+26,true),lx=dv.getUint16(f.lo+28,true),d=b.subarray(f.lo+30+ln+lx,f.lo+30+ln+lx+f.cs);if(f.m===0)return txt(d);
+  return txt(new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))};
+ const X=t=>new DOMParser().parseFromString(t,'application/xml'),ss=[];const sst=await get('xl/sharedStrings.xml');if(sst)for(const si of X(sst).getElementsByTagName('si'))ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+ const col=r=>{let c=0;for(const ch of r.replace(/\d+/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1},out=[];
+ for(const nm of Object.keys(F).filter(x=>/^xl\/worksheets\/sheet\d+\.xml$/.test(x)).sort()){const rows=[];for(const row of X(await get(nm)).getElementsByTagName('row')){const a=[];
+  for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0],raw=v?v.textContent:'';let val;
+   if(t==='s')val=ss[+raw];else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');else if(t==='str'||t==='e')val=raw;else if(t==='b')val=raw==='1';else val=raw===''?'':+raw;a[col(c.getAttribute('r')||'A')]=val}
+  rows.push(a)}out.push(rows)}return out}
+async function rbLerArquivo(f){if(/\.xlsx$/i.test(f.name))return rbOps((await rbXlsx(await f.arrayBuffer())));
+ const t=await readTxt(f),L=t.trim().split(/\r?\n/),sep=L[0].includes('\t')?'\t':L[0].includes(';')?';':',';return rbOps([L.map(l=>l.split(sep))])}
+function rbData(v){if(typeof v==='number'&&v>20000&&v<80000)return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,19);const s=String(v==null?'':v).trim();let m=s.match(/^(\d{4})[.\-\/](\d{2})[.\-\/](\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+ if(m)return`${m[1]}-${m[2]}-${m[3]}T${m[4]||'00'}:${m[5]||'00'}:${m[6]||'00'}`;m=s.match(/^(\d{2})[.\-\/](\d{2})[.\-\/](\d{4})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);return m?`${m[3]}-${m[2]}-${m[1]}T${m[4]||'00'}:${m[5]||'00'}:${m[6]||'00'}`:''}
+const rbNum=v=>typeof v==='number'?v:num(String(v==null?'':v).split('/')[0]);
+function rbOps(sheets){let ops=[];for(const R of sheets){const x=rbMT5(R)||rbPlan(R)||[];ops=ops.concat(x)}
+ for(const o of ops){o.swap=isFinite(o.swap)?o.swap:0;o.com=isFinite(o.com)?o.com:0;o.liq=o.lucro+o.swap+o.com;const rk=isFinite(o.p0)&&isFinite(o.sl)&&o.sl&&isFinite(o.vol)?Math.abs(o.p0-o.sl)*o.vol*100:NaN;o.R=rk>0?o.liq/rk:null;o.robo=rbAchar(o.coment,o.magic)||(String(o.coment||'').trim()||'sem nome')}
+ return ops.sort((a,b)=>String(a.t1||a.t0).localeCompare(String(b.t1||b.t0)))}
+function rbMT5(R){const T={},tit={posicoes:'pos',positions:'pos',ordens:'ord',orders:'ord',transacoes:'deal',deals:'deal'},mk=[];R.forEach((r,i)=>{const k=tit[rbN(r&&r[0])];if(k)mk.push([i,k])});
+ mk.forEach(([i,k],n)=>{T[k]={hd:(R[i+1]||[]).map(x=>String(x==null?'':x).trim()),L:R.slice(i+2,n+1<mk.length?mk[n+1][0]:R.length)}});if(!T.ord||!(T.pos||T.deal))return null;
+ const cx=(hd,ns,k=0)=>{const a=[];hd.forEach((h,i)=>{if(ns.map(rbN).includes(rbN(h)))a.push(i)});return a.length>k?a[k]:-1},g=(r,i)=>i<0?undefined:r[i];
+ const oh=T.ord.hd,io=cx(oh,['Ordem','Order']),isl=cx(oh,['S / L','S/L']),ic=cx(oh,['Comentário','Comment']),im=cx(oh,['Mágico','Magic']),O={};
+ for(const r of T.ord.L){const id=rbNum(g(r,io));if(isFinite(id))O[id]={sl:rbNum(g(r,isl)),com:String(g(r,ic)||''),magic:rbNum(g(r,im))}}const ops=[];
+ if(T.pos){const h=T.pos.hd,c=(n,k)=>cx(h,n,k),it0=c(['Horário','Time']),ip=c(['Posição','Position']),ia=c(['Ativo','Symbol']),ity=c(['Tipo','Type']),iv=c(['Volume']),ip0=c(['Preço','Price']),isl2=c(['S / L','S/L']),it1=c(['Horário','Time'],1),ip1=c(['Preço','Price'],1),icm=c(['Comissão','Commission']),isw=c(['Swap']),ilu=c(['Lucro','Profit']);
+  for(const r of T.pos.L){const id=rbNum(g(r,ip)),ty=String(g(r,ity)||'').toLowerCase();if(!isFinite(id)||!/^(buy|sell)/.test(ty))continue;const o=O[id]||{};
+   ops.push({t0:rbData(g(r,it0)),t1:rbData(g(r,it1)),ativo:String(g(r,ia)||''),lado:ty.startsWith('buy')?'compra':'venda',vol:rbNum(g(r,iv)),p0:rbNum(g(r,ip0)),sl:isFinite(o.sl)?o.sl:rbNum(g(r,isl2)),lucro:rbNum(g(r,ilu)),swap:rbNum(g(r,isw)),com:rbNum(g(r,icm)),coment:o.com||'',magic:o.magic})}}
+ else{const h=T.deal.hd,c=n=>cx(h,n),it=c(['Horário','Time']),ia=c(['Ativo','Symbol']),ity=c(['Tipo','Type']),idr=c(['Direção','Direction']),iv=c(['Volume']),ipr=c(['Preço','Price']),io2=c(['Ordem','Order']),icm=c(['Comissão','Commission']),isw=c(['Swap']),ilu=c(['Lucro','Profit']),ab=[];
+  for(const r of T.deal.L){const ty=String(g(r,ity)||'').toLowerCase(),dr=String(g(r,idr)||'').toLowerCase();if(ty!=='buy'&&ty!=='sell')continue;
+   if(dr==='in'){const o=O[rbNum(g(r,io2))]||{};ab.push({t0:rbData(g(r,it)),ativo:String(g(r,ia)||''),lado:ty==='buy'?'compra':'venda',vol:rbNum(g(r,iv)),p0:rbNum(g(r,ipr)),sl:o.sl,com:rbNum(g(r,icm)),coment:o.com||'',magic:o.magic})}
+   else if(dr==='out'){const lado=ty==='buy'?'venda':'compra',k=ab.findIndex(a=>a.ativo===String(g(r,ia)||'')&&a.lado===lado);if(k<0)continue;const a=ab.splice(k,1)[0];Object.assign(a,{t1:rbData(g(r,it)),lucro:rbNum(g(r,ilu)),swap:rbNum(g(r,isw)),com:a.com+rbNum(g(r,icm))});ops.push(a)}}}
+ return ops}
+function rbPlan(R){const RC=['robo','robos','expert','ea','estrategia','comentario','comment','magico','magic','setup'],LC=['lucro','profit','resultado','resultadousd','pl','lucroprejuizo','ganho'];
+ for(let i=0;i<Math.min(30,R.length);i++){const n=(R[i]||[]).map(rbN),ir=n.findIndex(h=>RC.includes(h)),il=n.findIndex(h=>LC.includes(h));if(ir<0||il<0)continue;
+  const f=(ks,k=0)=>{const a=[];n.forEach((h,j)=>{if(ks.includes(h))a.push(j)});return a.length>k?a[k]:-1},g=(r,j)=>j<0?undefined:r[j];
+  const it0=f(['abertura','horarioabertura','entrada','data','horario','time','opentime']),it1=f(['fechamento','horariofechamento','saida','closetime'])>=0?f(['fechamento','horariofechamento','saida','closetime']):f(['horario','time'],1),
+   isw=f(['swap']),icm=f(['comissao','commission']),il2=f(['tipo','lado','type','direcao']),iv=f(['volume','lote','lots']),ip=f(['preco','price','precoentrada']),isl=f(['sl','stop','stoploss']),ia=f(['ativo','symbol','simbolo']),mg=['magico','magic'].includes(n[ir]),ops=[];
+  for(const r of R.slice(i+1)){if(!r)continue;const lu=rbNum(g(r,il));if(!isFinite(lu))continue;const nm=String(g(r,ir)==null?'':g(r,ir)).trim(),ld=String(g(r,il2)||'').toLowerCase();
+   ops.push({t0:rbData(g(r,it0)),t1:rbData(g(r,it1)),ativo:String(g(r,ia)||''),lado:/^(sell|ven)/.test(ld)?'venda':'compra',vol:rbNum(g(r,iv)),p0:rbNum(g(r,ip)),sl:rbNum(g(r,isl)),lucro:lu,swap:rbNum(g(r,isw)),com:rbNum(g(r,icm)),coment:nm,magic:mg?rbNum(nm):NaN})}
+  return ops}return null}
+function rbResultados(){let J=null;try{J=JSON.parse(localStorage.getItem('mesa.res')||'null')}catch(e){}
+ if(!J||!J.ops||!J.ops.length){$('rbRes').innerHTML='<p class="mut">Nenhum Excel de resultados carregado ainda.</p>';$('rbMsg').textContent='';S.rbTxt='';return}
+ const P={};for(const o of J.ops){const id=rbAchar(o.coment,o.magic)||o.robo;(P[id]=P[id]||[]).push(o)}
+ const rows=Object.entries(P).sort((a,b)=>b[1].length-a[1].length).map(([id,xs])=>{const r=rbGet(id),liq=xs.map(o=>o.liq),gan=liq.filter(x=>x>0).reduce((a,b)=>a+b,0),per=-liq.filter(x=>x<0).reduce((a,b)=>a+b,0);
+  let acc=0,pk=0,dd=0;for(const x of liq){acc+=x;pk=Math.max(pk,acc);dd=Math.max(dd,pk-acc)}const Rs=xs.map(o=>o.R).filter(x=>x!=null&&isFinite(x)),ts=xs.flatMap(o=>[o.t0,o.t1]).filter(Boolean).sort(),
+  meses=ts.length?Math.max(1,(new Date(ts[ts.length-1])-new Date(ts[0]))/864e5/30.44):NaN,ref=rbRef(id),fx=ref&&Rs.length?bdFaixa(Rs,ref.liq,'O resultado'):'';
+  return`<tr><td><b>${esc(r?r.nome+' '+r.versao:id)}</b>${r?'':' <span class="wa sm">não cadastrado</span>'}</td><td>${r?esc(r.fase):'—'}</td><td>${xs.length}<br><span class="sm mut">${isFinite(meses)?fmt(xs.length/meses,1)+'/mês':''}</span></td><td class="${acc>=0?'ok':'no'}">${usd(acc)}</td><td>${fmt(xs.filter(o=>o.liq>0).length/xs.length*100,0)}%</td><td>${per?fmt(gan/per,2):'—'}</td><td>${Rs.length?fmt(Rs.reduce((a,b)=>a+b,0)/Rs.length,2)+' R':'—'}${Rs.length<xs.length?`<br><span class="sm mut">${Rs.length} com stop</span>`:''}${r&&r.esperado?`<br><span class="sm mut">esperado ${fmt(r.esperado.R_op,2)} R</span>`:''}</td><td>${usd(-dd)}</td><td>${usd(xs.reduce((a,o)=>a+o.swap,0))}</td></tr>${fx?`<tr><td colspan="9" class="sm">${fx}</td></tr>`:''}`}).join('');
+ const novos=Object.keys(P).filter(id=>!rbGet(id));S.rbTxt=Object.keys(P).length+' robôs';
+ $('rbMsg').textContent=`${J.ops.length} operações lidas de ${J.nome}.`;
+ $('rbRes').innerHTML=`<table><tr><th>Robô</th><th>Fase</th><th>Operações</th><th>Resultado</th><th>Acerto</th><th>PF</th><th>Média</th><th>Maior queda</th><th>Swap</th></tr>${rows}</table><p class="sm mut">Resultado = lucro + swap + comissão. R = resultado ÷ risco até o stop inicial da ordem; sem stop na ordem, não há R.${novos.length?` Não cadastrados: ${novos.map(esc).join(', ')}. Peça ao Claude para cadastrar.`:''}</p>`}
+function bdCheck(t,B){const C=rbCfg(),out={};const idx=ts=>{const k=ts.slice(0,10)+'T'+String(+ts.slice(11,13)-(+ts.slice(11,13))%4).padStart(2,'0');return B.findIndex(b=>b.k===k)};const j=B.length?idx(t.t):-1,p=j>0?B[j-1]:null;
+ out.regra=!C.canal?['wa','entrada sem conferência automática para este robô']:p&&p.mx!=null?((t.d>0?p.c>p.mx:p.c<p.mn)?['ok','fechou fora do canal']:['no',`a vela anterior fechou em ${fmt(p.c,2)}, dentro do canal`]):['wa','sem preços desse período na Mesa'];
+ if(isFinite(t.risco)){const rs=Math.abs(t.sl-t.e),ra=Math.abs(t.tp-t.e),q=ra/(t.risco||1);let ok=(!C.alvoRR||Math.abs(q-C.alvoRR)<.15)&&Math.abs(rs-t.risco)/t.risco<.1,txt=`alvo ${fmt(q,2)}x o stop`;
+  if(C.canal&&p&&p.atr&&C.stopATR){const a=t.risco/p.atr;txt+=`, stop ${fmt(a,2)} ATR`;if(Math.abs(a-C.stopATR)>.3)ok=false}out.stop=[ok?'ok':'no',txt]}else out.stop=['wa','detalhe da entrada sem stop e alvo'];
  const pt=10**-(D&&D.dp||2),z=t.stops.find(s=>/zero/i.test(s.det));
- if(z){const fo=(z.preco-t.e)*t.d/pt;out.zero=[Math.abs(fo-BD.folgaPts)<=5?'ok':'no',`stop foi para a entrada ${fo>=0?'+':''}${fmt(fo,0)} pontos em ${bdTxtT(z.t)}`]}
- else if(j>=0&&isFinite(t.risco)){let need=null;for(let k=j;k<B.length&&(!t.t1||B[k].t<=t.t1);k++){if(!B[k].forming&&(B[k].c-t.e)*t.d>=BD.zeroR*t.risco&&(!t.t1||B[k].t<t.t1.slice(0,13))){need=B[k];break}}out.zero=need?['no',`a vela de ${bdTxtT(need.t)} fechou 1R a favor e o stop não foi para a entrada`]:['ok','não chegou a 1R a favor']}else out.zero=['wa','sem preços para conferir'];
- if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*BD.contrato/t.saldo*100;out.lote=[Math.abs(rp-BD.risco*100)<=.3?'ok':'no',`${fmt(rp,2)}% do saldo no stop`]}else out.lote=['wa','sem dados'];
+ if(!C.zeroR)out.zero=['wa','este robô não usa zero a zero'];else if(z){const fo=(z.preco-t.e)*t.d/pt;out.zero=[Math.abs(fo-C.folgaPts)<=5?'ok':'no',`stop foi para a entrada ${fo>=0?'+':''}${fmt(fo,0)} pontos em ${bdTxtT(z.t)}`]}
+ else if(C.canal&&j>=0&&isFinite(t.risco)){let need=null;for(let k=j;k<B.length&&(!t.t1||B[k].t<=t.t1);k++){if(!B[k].forming&&(B[k].c-t.e)*t.d>=C.zeroR*t.risco&&(!t.t1||B[k].t<t.t1.slice(0,13))){need=B[k];break}}out.zero=need?['no',`a vela de ${bdTxtT(need.t)} fechou 1R a favor e o stop não foi para a entrada`]:['ok','não chegou a 1R a favor']}else out.zero=['wa','sem preços para conferir'];
+ if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*C.contrato/t.saldo*100;out.lote=[Math.abs(rp-C.risco*100)<=.3?'ok':'no',`${fmt(rp,2)}% do saldo no stop`]}else out.lote=['wa','sem dados'];
  return out}
-let BDREF=null;fetch('data/referencia_bd.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ops){BDREF=j.ops.map(x=>x[1]);try{if($('bdRes').innerHTML)robo()}catch(e){}}}).catch(()=>{});
-function bdFaixa(Rs){const n=Rs.length;if(!n||!BDREF)return'';const sims=5000,so=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function bdFaixa(Rs,base,txt){const n=Rs.length;if(!n||!base||!base.length)return'';const BDREF=base;const sims=5000,so=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(let k=0;k<sims;k++){let s=0;for(let i=0;i<n;i++)s+=BDREF[Math.floor(rnd()*BDREF.length)];so.push(s)}so.sort((a,b)=>a-b);
  const sum=Rs.reduce((a,b)=>a+b,0),pc=so.filter(x=>x<=sum).length/sims*100,q=p=>so[Math.min(sims-1,Math.floor(p*sims))];
- return`<b>Faixa esperada:</b> sorteando ${n} operações do teste longo (2017-2026), 90% das somas ficam entre ${fmt(q(.05),1)} R e ${fmt(q(.95),1)} R. A demo soma ${fmt(sum,1)} R, no percentil ${fmt(pc,0)}${pc<5?' (abaixo do esperado)':pc>95?' (acima do esperado)':' (dentro do esperado)'}. Sem swap nem comissão, nos dois lados.`}
-function bdDiario(B){let txt='';try{txt=localStorage.getItem('mesa.bd')||''}catch(e){}
+ return`<b>Faixa esperada:</b> sorteando ${n} operações do teste longo (2017-2026), 90% das somas ficam entre ${fmt(q(.05),1)} R e ${fmt(q(.95),1)} R. ${txt||'A demo'} soma ${fmt(sum,1)} R, no percentil ${fmt(pc,0)}${pc<5?' (abaixo do esperado)':pc>95?' (acima do esperado)':' (dentro do esperado)'}.${base===((REFS[S.bdId]||{}).preco)?' Sem swap nem comissão, nos dois lados.':' Com swap e comissão, nos dois lados.'}`}
+function bdDiario(B){const C=rbCfg();rbSel();let txt='';try{txt=localStorage.getItem(rbKey(S.bdId))||''}catch(e){}
  if(!txt){$('bdRes').innerHTML='<p class="mut">Nenhum arquivo do robô carregado ainda.</p>';$('bdEq').innerHTML='';$('bdChk').innerHTML='';$('bdOps').innerHTML='';S.bdTxt='';return}
  let R;try{R=bdParse(txt)}catch(e){$('bdMsg').textContent='Não consegui ler: '+e.message;return}
  const tr=bdTrades(R),cl=tr.filter(t=>t.t1),pats=R.filter(r=>isFinite(r.pat)&&r.pat>0);let pk=0,dd=0;for(const r of pats){pk=Math.max(pk,r.pat);dd=Math.max(dd,(pk-r.pat)/pk*100)}
@@ -1061,12 +1142,12 @@ function bdDiario(B){let txt='';try{txt=localStorage.getItem('mesa.bd')||''}catc
  const byDay={};for(const r of R){if(!(r.saldo>0))continue;const d=r.t.slice(0,10);(byDay[d]=byDay[d]||{ini:r.saldo,min:Infinity});if(r.pat>0)byDay[d].min=Math.min(byDay[d].min,r.pat)}
  const worstDay=Math.max(0,...Object.values(byDay).map(x=>isFinite(x.min)?(x.ini-x.min)/x.ini*100:0));
  const erros=R.filter(r=>/falha|recusada|sem_lote|STOP-OUT/i.test(r.ev+' '+r.det));
- const Rs=cl.map(t=>t.res/(t.saldo*BD.risco)),win=cl.filter(t=>t.res>0).length;
- const alerts=[];if(dd>BD.ddMax)alerts.push(`Queda de ${fmt(dd,1)}% passou do limite de ${BD.ddMax}% do roteiro: pare a demo e revise.`);if(worstDay>BD.diaMax)alerts.push(`Um dia perdeu ${fmt(worstDay,1)}%, acima da trava de ${BD.diaMax}%: provável defeito.`);if(erros.length)alerts.push(`${erros.length} erro(s) de execução no registro (${[...new Set(erros.map(e=>e.ev))].join(', ')}): confira.`);
+ const Rs=cl.map(t=>t.res/(t.saldo*C.risco)),win=cl.filter(t=>t.res>0).length;
+ const alerts=[];if(dd>C.ddMax)alerts.push(`Queda de ${fmt(dd,1)}% passou do limite de ${C.ddMax}% do roteiro: pare a demo e revise.`);if(worstDay>C.diaMax)alerts.push(`Um dia perdeu ${fmt(worstDay,1)}%, acima da trava de ${C.diaMax}%: provável defeito.`);if(erros.length)alerts.push(`${erros.length} erro(s) de execução no registro (${[...new Set(erros.map(e=>e.ev))].join(', ')}): confira.`);
  S.bdTxt=alerts.length?'Atenção':`${cl.length} operaç${cl.length===1?'ão':'ões'}`;
  $('bdRes').innerHTML=`${alerts.length?`<div class="card" style="border-color:#ff7d7d">${alerts.map(a=>`<p class="no"><b>${esc(a)}</b></p>`).join('')}</div>`:'<p class="ok"><b>Dentro do roteiro:</b> sem erro de execução, queda e perda do dia abaixo dos limites.</p>'}
-  <div class="grid kp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><span class="sm mut">Resultado</span><br><b class="${net>=0?'ok':'no'}">${usd(net)}</b><br><span class="sm">${ini?fmt(net/ini*100,2)+'% da conta':''}</span></div><div><span class="sm mut">Operações fechadas</span><br><b>${cl.length}</b><br><span class="sm">${win} com ganho${tr.length>cl.length?' · 1 aberta':''}</span></div><div><span class="sm mut">Média por operação</span><br><b>${Rs.length?fmt(Rs.reduce((a,b)=>a+b,0)/Rs.length,2)+' R':'—'}</b><br><span class="sm">histórico: ~+0,10 R</span></div><div><span class="sm mut">Maior queda</span><br><b class="${dd>BD.ddMax?'no':''}">${fmt(dd,1)}%</b><br><span class="sm">limite do roteiro: ${BD.ddMax}%</span></div></div>
-  <p class="sm">${bdFaixa(Rs)}</p>
+  <div class="grid kp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><span class="sm mut">Resultado</span><br><b class="${net>=0?'ok':'no'}">${usd(net)}</b><br><span class="sm">${ini?fmt(net/ini*100,2)+'% da conta':''}</span></div><div><span class="sm mut">Operações fechadas</span><br><b>${cl.length}</b><br><span class="sm">${win} com ganho${tr.length>cl.length?' · 1 aberta':''}</span></div><div><span class="sm mut">Média por operação</span><br><b>${Rs.length?fmt(Rs.reduce((a,b)=>a+b,0)/Rs.length,2)+' R':'—'}</b><br><span class="sm">histórico: ${C.esp?'~'+fmt(C.esp,2)+' R':'sem teste longo'}</span></div><div><span class="sm mut">Maior queda</span><br><b class="${dd>C.ddMax?'no':''}">${fmt(dd,1)}%</b><br><span class="sm">limite do roteiro: ${C.ddMax}%</span></div></div>
+  <p class="sm">${bdFaixa(Rs,(rbRef(S.bdId)||{}).preco)}</p>
   <p class="sm mut">R = resultado ÷ 1% do saldo na entrada (o risco do roteiro). Com poucas operações, o resultado diz pouco sobre o robô ganhar; a demo prova se ele executa certo.</p>`;
  draw($('bdEq'),[{v:pats.map(r=>r.pat),c:K.gold,w:2}],{xt:pats.length?[bdTxtT(pats[0].t).slice(0,10),bdTxtT(pats[pats.length-1].t).slice(0,10)]:[]});
  const wk=t=>{const d=new Date(t.slice(0,10)+'T12:00:00Z'),day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);return d.toISOString().slice(0,10)},W={};
@@ -1111,8 +1192,11 @@ const cm={cCap:'capital',cRisk:'risco',cDay:'perdaDia',cSeq:'perdaSeq',cMax:'max
 $('mcSrc').onchange=mc;$('mcN').onchange=mc;$('mcF').oninput=mc;
 $('dtab').onclick=e=>{const b=e.target.closest('[data-cl]');if(b)closeTrade(b.dataset.cl)};
 $('demo').onclick=()=>{S.demo=S.demo?false:demo();impUI();diario();tabs()};
-$('bdF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(t=>{try{bdParse(t);localStorage.setItem('mesa.bd',t)}catch(err){$('bdMsg').textContent='Não consegui ler: '+err.message;return}robo();tabs()});e.target.value=''};
-$('bdClr').onclick=()=>{try{localStorage.removeItem('mesa.bd')}catch(e){}$('bdMsg').textContent='Diário do robô apagado deste navegador.';robo();tabs()};
+$('bdF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(t=>{try{bdParse(t);const id=rbAchar(f.name);if(id)S.bdId=id;localStorage.setItem(rbKey(S.bdId),t)}catch(err){$('bdMsg').textContent='Não consegui ler: '+err.message;return}robo();tabs()});e.target.value=''};
+$('bdClr').onclick=()=>{try{localStorage.removeItem(rbKey(S.bdId))}catch(e){}$('bdMsg').textContent='Diário deste robô apagado deste navegador.';robo();tabs()};
+$('bdSel').onchange=e=>{S.bdId=e.target.value;robo()};
+$('rbF').onchange=e=>{const f=e.target.files[0];if(f)rbLerArquivo(f).then(ops=>{if(!ops.length)throw new Error('não achei operações. Preciso de uma coluna com o robô (Robô, Expert, Comentário ou Mágico) e uma com o resultado (Lucro).');localStorage.setItem('mesa.res',JSON.stringify({nome:f.name,ops}));rbResultados();tabs()}).catch(err=>{$('rbMsg').textContent='Não consegui ler: '+err.message});e.target.value=''};
+$('rbClr').onclick=()=>{try{localStorage.removeItem('mesa.res')}catch(e){}rbResultados();tabs()};
 $('oF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(importOrders);e.target.value=''};
 ['rP','rS','rA'].forEach(k=>$(k).onchange=resultados);$('rB').onchange=()=>{const v=+$('rB').value;ST.config.bench=v>0?v:null;saveConf();resultados()};
 $('lzAI').onclick=lessonsAI;

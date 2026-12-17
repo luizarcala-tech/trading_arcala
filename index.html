@@ -280,6 +280,33 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 </section>
 </div>
 
+<!-- ===== ROBÔ ===== -->
+<div data-v="robo">
+<style>#bdEq{height:220px}.ok{color:#5ccfa8}.no{color:#ff7d7d}.wa{color:#f2a65a}#bdOps table,#bdHist table,#bdChk table{width:100%;border-collapse:collapse}#bdOps td,#bdOps th,#bdHist td,#bdHist th,#bdChk td,#bdChk th{padding:6px 8px;border-bottom:1px solid #1f3558;text-align:left;font-size:14px}</style>
+<section class="w">
+  <h2>Blue Dragon 1.0: sinal agora</h2>
+  <p class="mut sm">As mesmas regras do robô: rompimento pelo fechamento do canal de 20 velas H4, entrada na abertura da vela seguinte, stop de 2 ATR(14) H4, alvo de 3 vezes o stop e stop na entrada (+30 pontos) quando uma vela fecha 1 vez o risco a favor. A decisão de operar na mão é sua.</p>
+  <p class="sm" id="bdDados"></p>
+  <div class="card" id="bdSinal"></div>
+  <h3>Últimos sinais nos preços da Mesa</h3>
+  <p class="mut sm">Simulação das regras nos preços carregados, sem custo nem swap. Serve para conferir o robô, e não como prova de resultado.</p>
+  <div id="bdHist" class="scroll"></div>
+</section>
+<section class="w">
+  <h2>Diário do robô</h2>
+  <p class="mut sm">Na demo, o robô grava cada ação em <code>BlueDragon_NUMERODACONTA.csv</code>, dentro de <code>%APPDATA%\MetaQuotes\Terminal\Common\Files\MesaTrading</code>. Envie esse arquivo aqui. Ele fica só neste navegador e nunca vai para o GitHub.</p>
+  <div class="row"><label class="f">Arquivo do robô (CSV)<input type="file" id="bdF" accept=".csv,.txt,text/csv,text/plain"></label> <button id="bdClr" type="button">Apagar diário do robô</button></div>
+  <p class="sm" id="bdMsg"></p>
+  <div id="bdRes"></div>
+  <svg id="bdEq"></svg>
+  <h3>Conferência semanal</h3>
+  <p class="mut sm">Os itens do roteiro da demo. Os que dependem do relatório da corretora (slippage, spread na entrada e swap) continuam na conferência manual.</p>
+  <div id="bdChk" class="scroll"></div>
+  <h3>Operações</h3>
+  <div id="bdOps" class="scroll"></div>
+</section>
+</div>
+
 <!-- ===== APRENDER ===== -->
 <div data-v="aprender">
 <style>#cal2{height:220px}#rp{height:300px}.bh{display:grid;gap:8px}.bh div{display:grid;grid-template-columns:9em minmax(0,1fr) 7.5em;gap:8px;align-items:center;font-size:14px}.bh i{display:block;height:10px;border-radius:5px}@media(max-width:480px){.bh div{grid-template-columns:minmax(0,1fr) 7.5em}.bh div>span:nth-child(2){display:none}}</style>
@@ -541,12 +568,12 @@ function draw(svg,series,o){if(!svg)return;o=o||{};const W=svg.clientWidth||600,
 const tlabel=i=>{const d=D.times?new Date(D.times[i]):new Date(Date.now()-TF[S.tf]*(D.N-1-i)*6e4);return isNaN(d)?String(i):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
 
 /* ---------- navegação ---------- */
-const VIEWS=[['operar','Operar','Posso? Qual? Como?'],['descobrir','Descobrir','Ideias, testes, setups'],['proteger','Proteger','Regras, trava, cenários'],['aprender','Aprender','Ordens, lições, diário'],['resultados','Resultados','Ganhos e retorno']];
+const VIEWS=[['operar','Operar','Posso? Qual? Como?'],['descobrir','Descobrir','Ideias, testes, setups'],['proteger','Proteger','Regras, trava, cenários'],['aprender','Aprender','Ordens, lições, diário'],['resultados','Resultados','Ganhos e retorno'],['robo','Robô','Blue Dragon 1.0']];
 function show(){document.querySelectorAll('[data-v]').forEach(e=>e.classList.toggle('on',e.dataset.v===S.view));tabs();render()}
 function tabs(){const ap=approved().length,ks=kill(),cl=closed().length;
- const em={operar:S.light||'',descobrir:`${ap} setup${ap===1?'':'s'} aprovado${ap===1?'':'s'}`,proteger:ks.block?'Trava ativa':`Hoje: ${money(ks.rDay,1)}`,aprender:`${cl} trade${cl===1?'':'s'} no diário`,resultados:S.resTxt||''};
+ const em={operar:S.light||'',descobrir:`${ap} setup${ap===1?'':'s'} aprovado${ap===1?'':'s'}`,proteger:ks.block?'Trava ativa':`Hoje: ${money(ks.rDay,1)}`,aprender:`${cl} trade${cl===1?'':'s'} no diário`,resultados:S.resTxt||'',robo:S.bdTxt||''};
  $('tabs').innerHTML=VIEWS.map(v=>`<a href="#${v[0]}" class="${S.view===v[0]?'on':''}"><b>${v[1]}</b><span>${v[2]}</span><em>${esc(em[v[0]])}</em></a>`).join('')}
-function render(){if(!D)return;const v=S.view;if(v==='operar')operar();else if(v==='descobrir')descobrir();else if(v==='proteger'){killUI();mc();cost()}else if(v==='aprender'){impUI();diario();rDraw()}else resultados()}
+function render(){if(!D)return;const v=S.view;if(v==='operar')operar();else if(v==='descobrir')descobrir();else if(v==='proteger'){killUI();mc();cost()}else if(v==='aprender'){impUI();diario();rDraw()}else if(v==='robo')robo();else resultados()}
 function refresh(){tabs();render()}
 function go(v){if(!VIEWS.some(x=>x[0]===v))return;S.view=v;try{history.replaceState(null,'','#'+v)}catch(_){}show();window.scrollTo(0,0)}
 
@@ -974,6 +1001,73 @@ function resultados(){const assets=[...new Set(ST.diario.map(x=>x.asset))].filte
 function gl(k){const g=GL[k];if(!g)return;$('glT').textContent=g[0];$('glP').textContent=g[1];$('glS').textContent=g[2];$('gl').classList.add('on');$('glX').focus()}
 $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('gl').classList.remove('on')});
 
+
+/* ---------- ROBÔ: Blue Dragon 1.0 ---------- */
+const BD={canal:20,atrN:14,stopATR:2,alvoRR:3,zeroR:1,folgaPts:30,risco:.01,ddMax:15,diaMax:3,contrato:100};
+const usd=v=>(v<0?'−':'')+'US$ '+Math.abs(v).toLocaleString('pt-BR',{maximumFractionDigits:0});
+function bdH4(){if(!D)return[];const tf=TF[S.tf]||15,out=[];let cur=null;
+ for(let i=0;i<D.N;i++){const s=D.times?String(D.times[i]).slice(0,19):new Date(Date.now()-tf*(D.N-1-i)*6e4).toISOString().slice(0,19),h=+s.slice(11,13),k=s.slice(0,10)+'T'+String(h-h%4).padStart(2,'0');
+  if(!cur||cur.k!==k){cur={k,t:k+':00:00',o:D.O[i],h:D.H[i],l:D.L[i],c:D.C[i],n:0};out.push(cur)}cur.h=Math.max(cur.h,D.H[i]);cur.l=Math.min(cur.l,D.L[i]);cur.c=D.C[i];cur.n++}
+ if(out.length&&out[out.length-1].n*tf<240-tf)out[out.length-1].forming=1;
+ const tr=out.map((b,i)=>i?Math.max(b.h,out[i-1].c)-Math.min(b.l,out[i-1].c):b.h-b.l);out.forEach((b,i)=>{if(i>=BD.atrN-1){let s=0;for(let j=i-BD.atrN+1;j<=i;j++)s+=tr[j];b.atr=s/BD.atrN}});
+ out.forEach((b,i)=>{if(i>=BD.canal){let mx=-Infinity,mn=Infinity;for(let j=i-BD.canal;j<i;j++){mx=Math.max(mx,out[j].h);mn=Math.min(mn,out[j].l)}b.mx=mx;b.mn=mn;b.sig=b.c>mx?1:b.c<mn?-1:0}});return out}
+function bdSim(B){const pt=10**-(D.dp||2),folga=BD.folgaPts*pt,tr=[],end=B.length-(B.length&&B[B.length-1].forming?1:0);let pos=null;
+ for(let j=1;j<end;j++){const p=B[j-1];
+  if(pos){if(!pos.be&&(p.c-pos.e)*pos.d>=BD.zeroR*pos.r){pos.sl=pos.e+pos.d*folga;pos.be=1}}
+  else if(p.sig&&p.atr){const d=p.sig,e=B[j].o,r=BD.stopATR*p.atr;pos={d,e,r,sl:e-d*r,tp:e+d*BD.alvoRR*r,t:B[j].t,j,be:0}}
+  if(pos){const b=B[j],hs=pos.d>0?b.l<=pos.sl:b.h>=pos.sl,ht=pos.d>0?b.h>=pos.tp:b.l<=pos.tp;
+   if(hs||ht){const x=hs?pos.sl:pos.tp;tr.push({...pos,x,t1:b.t,R:(x-pos.e)*pos.d/pos.r,why:hs?(pos.be?'zero a zero':'stop'):'alvo'});pos=null}}}
+ return{tr,pos}}
+function bdTxtT(t){return String(t).replace('T',' ').slice(0,16)}
+function robo(){const B=bdH4(),real=S.custom&&D.times;
+ $('bdDados').innerHTML=real?`<span class="ok">Preços reais do MT5</span>, ${B.length} velas H4 até ${esc(bdTxtT(B[B.length-1].t))} (horário da corretora). Não é ao vivo.`:'<span class="no">Atenção: preços simulados.</span> O sinal abaixo é só um exemplo. Carregue os preços do MT5 para valer.';
+ const s=bdSim(B),dp=D.dp||2,f=v=>fmt(v,dp),closedB=B.filter(b=>!b.forming),L=closedB[closedB.length-1];let h='';
+ if(s.pos){const p=s.pos;h=`<p class="big">${p.d>0?'Compra':'Venda'} aberta desde ${esc(bdTxtT(p.t))}</p><p>Entrada ${f(p.e)} · stop ${f(p.sl)}${p.be?' (já na entrada)':''} · alvo ${f(p.tp)} · risco ${f(p.r)} por unidade.</p><p class="mut sm">Pelas regras, o robô estaria nessa posição agora e não abriria outra.</p>`}
+ else if(L&&L.sig&&L.atr){const d=L.sig,r=BD.stopATR*L.atr,e=L.c;h=`<p class="big ${d>0?'ok':'no'}">Sinal de ${d>0?'compra':'venda'} na abertura da próxima vela H4</p><p>A vela de ${esc(bdTxtT(L.t))} fechou em ${f(L.c)}, ${d>0?'acima da máxima':'abaixo da mínima'} das 20 velas anteriores (${f(d>0?L.mx:L.mn)}).</p><p>Entrada perto de ${f(e)} · stop ${f(e-d*r)} (2 ATR = ${f(r)}) · alvo ${f(e+d*BD.alvoRR*r)} (3R) · stop vai para a entrada +30 pontos quando uma vela fechar em ${f(e+d*r)}.</p><p class="mut sm">Valores aproximados: a entrada real é o preço de abertura da próxima vela.</p>`}
+ else if(L&&L.mx){const up=L.mx-L.c,dn=L.c-L.mn;h=`<p class="big">Sem sinal: o preço está dentro do canal</p><p>Última vela H4 fechada (${esc(bdTxtT(L.t))}) em ${f(L.c)}. Para comprar, uma vela precisa fechar acima de ${f(L.mx)} (falta ${f(up)}). Para vender, abaixo de ${f(L.mn)} (falta ${f(dn)}).</p>`}
+ else h='<p class="mut">Poucas velas H4 para calcular o canal.</p>';
+ $('bdSinal').innerHTML=h;
+ const last=s.tr.slice(-10).reverse();$('bdHist').innerHTML=last.length?`<table><tr><th>Entrada</th><th>Lado</th><th>Preço</th><th>Saída</th><th>Motivo</th><th>Resultado</th></tr>${last.map(t=>`<tr><td>${esc(bdTxtT(t.t))}</td><td>${t.d>0?'compra':'venda'}</td><td>${f(t.e)}</td><td>${esc(bdTxtT(t.t1))}</td><td>${t.why}</td><td class="${t.R>0?'ok':'no'}">${fmt(t.R,2)} R</td></tr>`).join('')}</table><p class="sm mut">${s.tr.length} operações simuladas no período carregado, média de ${fmt(s.tr.reduce((a,t)=>a+t.R,0)/s.tr.length,2)} R por operação, antes de custos e swap.</p>`:'<p class="mut">Nenhuma operação no período carregado.</p>';
+ bdDiario(B)}
+function bdParse(text){const L=text.trim().split(/\r?\n/).filter(Boolean);if(!L.length)return[];const sep=L[0].includes(';')?';':L[0].includes('\t')?'\t':',',hd=L[0].split(sep).map(x=>x.trim().toLowerCase());
+ if(!hd.includes('evento')||!hd.includes('saldo'))throw new Error('não parece o arquivo do Blue Dragon (faltam as colunas evento e saldo).');const ix=k=>hd.indexOf(k);
+ return L.slice(1).map(l=>{const c=l.split(sep);const g=k=>(c[ix(k)]||'').trim();return{t:g('horario_servidor').replace(/\./g,'-').replace(' ','T'),ev:g('evento'),lado:g('lado'),lote:num(g('lote')),preco:num(g('preco')),saldo:num(g('saldo')),pat:num(g('patrimonio')),det:c.slice(ix('detalhe')).join(sep).trim()}}).filter(x=>x.t)}
+function bdTrades(R){const tr=[];let cur=null;for(const r of R){
+  if(r.ev==='entrada'){const m=r.det.match(/stop\s+([\d.]+)\s+alvo\s+([\d.]+)\s+risco\s+([\d.]+)/i);cur={t:r.t,d:r.lado==='venda'?-1:1,lote:r.lote,e:r.preco,saldo:r.saldo,sl:m?+m[1]:NaN,tp:m?+m[2]:NaN,risco:m?+m[3]:NaN,stops:[]};tr.push(cur)}
+  else if(r.ev==='stop'&&cur&&!cur.t1)cur.stops.push(r);
+  else if(r.ev==='fechou'&&cur&&!cur.t1){cur.t1=r.t;cur.x=r.preco;const m=r.det.match(/resultado\s+(-?[\d.]+)/i);cur.res=m?+m[1]:r.saldo-cur.saldo;cur.why=r.det.split(';')[0];cur=null}}
+ return tr}
+function bdCheck(t,B){const out={};const idx=ts=>{const k=ts.slice(0,10)+'T'+String(+ts.slice(11,13)-(+ts.slice(11,13))%4).padStart(2,'0');return B.findIndex(b=>b.k===k)};const j=B.length?idx(t.t):-1,p=j>0?B[j-1]:null;
+ out.regra=p&&p.mx!=null?((t.d>0?p.c>p.mx:p.c<p.mn)?['ok','fechou fora do canal']:['no',`a vela anterior fechou em ${fmt(p.c,2)}, dentro do canal`]):['wa','sem preços desse período na Mesa'];
+ if(isFinite(t.risco)){const rs=Math.abs(t.sl-t.e),ra=Math.abs(t.tp-t.e),q=ra/(t.risco||1);let ok=Math.abs(q-BD.alvoRR)<.15&&Math.abs(rs-t.risco)/t.risco<.1,txt=`alvo ${fmt(q,2)}x o stop`;
+  if(p&&p.atr){const a=t.risco/p.atr;txt+=`, stop ${fmt(a,2)} ATR`;if(Math.abs(a-BD.stopATR)>.3)ok=false}out.stop=[ok?'ok':'no',txt]}else out.stop=['wa','detalhe da entrada sem stop e alvo'];
+ const pt=10**-(D&&D.dp||2),z=t.stops.find(s=>/zero/i.test(s.det));
+ if(z){const fo=(z.preco-t.e)*t.d/pt;out.zero=[Math.abs(fo-BD.folgaPts)<=5?'ok':'no',`stop foi para a entrada ${fo>=0?'+':''}${fmt(fo,0)} pontos em ${bdTxtT(z.t)}`]}
+ else if(j>=0&&isFinite(t.risco)){let need=null;for(let k=j;k<B.length&&(!t.t1||B[k].t<=t.t1);k++){if(!B[k].forming&&(B[k].c-t.e)*t.d>=BD.zeroR*t.risco&&(!t.t1||B[k].t<t.t1.slice(0,13))){need=B[k];break}}out.zero=need?['no',`a vela de ${bdTxtT(need.t)} fechou 1R a favor e o stop não foi para a entrada`]:['ok','não chegou a 1R a favor']}else out.zero=['wa','sem preços para conferir'];
+ if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*BD.contrato/t.saldo*100;out.lote=[Math.abs(rp-BD.risco*100)<=.3?'ok':'no',`${fmt(rp,2)}% do saldo no stop`]}else out.lote=['wa','sem dados'];
+ return out}
+function bdDiario(B){let txt='';try{txt=localStorage.getItem('mesa.bd')||''}catch(e){}
+ if(!txt){$('bdRes').innerHTML='<p class="mut">Nenhum arquivo do robô carregado ainda.</p>';$('bdEq').innerHTML='';$('bdChk').innerHTML='';$('bdOps').innerHTML='';S.bdTxt='';return}
+ let R;try{R=bdParse(txt)}catch(e){$('bdMsg').textContent='Não consegui ler: '+e.message;return}
+ const tr=bdTrades(R),cl=tr.filter(t=>t.t1),pats=R.filter(r=>isFinite(r.pat)&&r.pat>0);let pk=0,dd=0;for(const r of pats){pk=Math.max(pk,r.pat);dd=Math.max(dd,(pk-r.pat)/pk*100)}
+ const ini=(R.find(r=>r.saldo>0)||{}).saldo||0,fim=(R.slice().reverse().find(r=>r.saldo>0)||{}).saldo||ini,net=fim-ini;
+ const byDay={};for(const r of R){if(!(r.saldo>0))continue;const d=r.t.slice(0,10);(byDay[d]=byDay[d]||{ini:r.saldo,min:Infinity});if(r.pat>0)byDay[d].min=Math.min(byDay[d].min,r.pat)}
+ const worstDay=Math.max(0,...Object.values(byDay).map(x=>isFinite(x.min)?(x.ini-x.min)/x.ini*100:0));
+ const erros=R.filter(r=>/falha|recusada|sem_lote|STOP-OUT/i.test(r.ev+' '+r.det));
+ const Rs=cl.map(t=>t.res/(t.saldo*BD.risco)),win=cl.filter(t=>t.res>0).length;
+ const alerts=[];if(dd>BD.ddMax)alerts.push(`Queda de ${fmt(dd,1)}% passou do limite de ${BD.ddMax}% do roteiro: pare a demo e revise.`);if(worstDay>BD.diaMax)alerts.push(`Um dia perdeu ${fmt(worstDay,1)}%, acima da trava de ${BD.diaMax}%: provável defeito.`);if(erros.length)alerts.push(`${erros.length} erro(s) de execução no registro (${[...new Set(erros.map(e=>e.ev))].join(', ')}): confira.`);
+ S.bdTxt=alerts.length?'Atenção':`${cl.length} operaç${cl.length===1?'ão':'ões'}`;
+ $('bdRes').innerHTML=`${alerts.length?`<div class="card" style="border-color:#ff7d7d">${alerts.map(a=>`<p class="no"><b>${esc(a)}</b></p>`).join('')}</div>`:'<p class="ok"><b>Dentro do roteiro:</b> sem erro de execução, queda e perda do dia abaixo dos limites.</p>'}
+  <div class="grid kp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><span class="sm mut">Resultado</span><br><b class="${net>=0?'ok':'no'}">${usd(net)}</b><br><span class="sm">${ini?fmt(net/ini*100,2)+'% da conta':''}</span></div><div><span class="sm mut">Operações fechadas</span><br><b>${cl.length}</b><br><span class="sm">${win} com ganho${tr.length>cl.length?' · 1 aberta':''}</span></div><div><span class="sm mut">Média por operação</span><br><b>${Rs.length?fmt(Rs.reduce((a,b)=>a+b,0)/Rs.length,2)+' R':'—'}</b><br><span class="sm">histórico: ~+0,10 R</span></div><div><span class="sm mut">Maior queda</span><br><b class="${dd>BD.ddMax?'no':''}">${fmt(dd,1)}%</b><br><span class="sm">limite do roteiro: ${BD.ddMax}%</span></div></div>
+  <p class="sm mut">R = resultado ÷ 1% do saldo na entrada (o risco do roteiro). Com poucas operações, o resultado diz pouco sobre o robô ganhar; a demo prova se ele executa certo.</p>`;
+ draw($('bdEq'),[{v:pats.map(r=>r.pat),c:K.gold,w:2}],{xt:pats.length?[bdTxtT(pats[0].t).slice(0,10),bdTxtT(pats[pats.length-1].t).slice(0,10)]:[]});
+ const wk=t=>{const d=new Date(t.slice(0,10)+'T12:00:00Z'),day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);return d.toISOString().slice(0,10)},W={};
+ const chk=tr.map(t=>({t,c:bdCheck(t,B)}));for(const x of chk){const k=wk(x.t.t);(W[k]=W[k]||[]).push(x)}
+ const ic=v=>`<span class="${v[0]}">${v[0]==='ok'?'✓':v[0]==='no'?'✗':'?'}</span>`;
+ $('bdChk').innerHTML=Object.keys(W).length?`<table><tr><th>Semana de</th><th>Operações</th><th>Resultado</th><th>1. Entrada pela regra</th><th>2. Stop 2 ATR e alvo 3x</th><th>3. Zero a zero</th><th>4. Lote 1%</th></tr>${Object.keys(W).sort().reverse().map(k=>{const xs=W[k],res=xs.reduce((a,x)=>a+(x.t.res||0),0),cnt=f=>{const n=xs.filter(x=>x.c[f][0]==='ok').length,bad=xs.some(x=>x.c[f][0]==='no');return`<span class="${bad?'no':n===xs.length?'ok':'wa'}">${n} de ${xs.length}</span>`};
+   return`<tr><td>${new Date(k+'T12:00:00Z').toLocaleDateString('pt-BR')}</td><td>${xs.length}</td><td class="${res>=0?'ok':'no'}">${usd(res)}</td><td>${cnt('regra')}</td><td>${cnt('stop')}</td><td>${cnt('zero')}</td><td>${cnt('lote')}</td></tr>`}).join('')}</table><p class="sm mut">Itens 5 e 6 (slippage, spread e swap): mande o relatório da corretora na conversa. O item 4 supõe contrato de 100 onças por lote.</p>`:'<p class="mut">Nenhuma entrada no arquivo ainda.</p>';
+ $('bdOps').innerHTML=chk.length?`<table><tr><th>Entrada</th><th>Lado</th><th>Lote</th><th>Preço</th><th>Saída</th><th>Resultado</th><th>Conferência</th></tr>${chk.slice().reverse().map(({t,c})=>`<tr><td>${esc(bdTxtT(t.t))}</td><td>${t.d>0?'compra':'venda'}</td><td>${fmt(t.lote,2)}</td><td>${fmt(t.e,2)}</td><td>${t.t1?esc(bdTxtT(t.t1))+' · '+esc(t.why||''):'aberta'}</td><td class="${(t.res||0)>=0?'ok':'no'}">${t.t1?usd(t.res):'—'}</td><td>${['regra','stop','zero','lote'].map(k=>`${ic(c[k])} <span class="sm">${esc(c[k][1])}</span>`).join('<br>')}</td></tr>`).join('')}</table>`:'';
+ $('bdMsg').textContent=`${R.length} registros lidos, de ${bdTxtT(R[0].t)} a ${bdTxtT(R[R.length-1].t)}.`}
 /* ---------- carga e eventos ---------- */
 function dataUI(){const r=S.custom&&D.times,d=s=>{const x=new Date(s);return isNaN(x)?'':x.toLocaleDateString('pt-BR')+' '+x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
  $('dTag').textContent=r?'Preços reais do MT5':'Dados simulados';
@@ -1009,6 +1103,8 @@ const cm={cCap:'capital',cRisk:'risco',cDay:'perdaDia',cSeq:'perdaSeq',cMax:'max
 $('mcSrc').onchange=mc;$('mcN').onchange=mc;$('mcF').oninput=mc;
 $('dtab').onclick=e=>{const b=e.target.closest('[data-cl]');if(b)closeTrade(b.dataset.cl)};
 $('demo').onclick=()=>{S.demo=S.demo?false:demo();impUI();diario();tabs()};
+$('bdF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(t=>{try{bdParse(t);localStorage.setItem('mesa.bd',t)}catch(err){$('bdMsg').textContent='Não consegui ler: '+err.message;return}robo();tabs()});e.target.value=''};
+$('bdClr').onclick=()=>{try{localStorage.removeItem('mesa.bd')}catch(e){}$('bdMsg').textContent='Diário do robô apagado deste navegador.';robo();tabs()};
 $('oF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(importOrders);e.target.value=''};
 ['rP','rS','rA'].forEach(k=>$(k).onchange=resultados);$('rB').onchange=()=>{const v=+$('rB').value;ST.config.bench=v>0?v:null;saveConf();resultados()};
 $('lzAI').onclick=lessonsAI;

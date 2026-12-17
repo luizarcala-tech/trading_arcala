@@ -68,12 +68,26 @@ class Cadastro:
         t = norm(texto)
         if not t:
             return None
+        melhor, tam = None, 0   # a chave mais longa vence (RedDragonPT antes de RedDragon)
         for r in self.robos:
             for k in (r['id'], r['nome'], r.get('csv', '')):
                 k = norm(k)
-                if k and t.startswith(k):
-                    return r['id']
-        return None
+                if k and t.startswith(k) and len(k) > tam:
+                    melhor, tam = r['id'], len(k)
+        return melhor
+
+    def nivel(self, rid, texto):
+        v = (self.robo(rid) or {}).get('variante') or {}
+        m = re.search(v['nivel'], str(texto)) if v.get('nivel') else None
+        return int(m.group(1)) if m else None
+
+    def variante(self, rid, texto):
+        r = self.robo(rid)
+        v = (r or {}).get('variante')
+        if not v:
+            return ''
+        m = re.search(v['regex'], str(texto), re.I)
+        return v['rotulo'].format(m.group(1)) if m else ''
 
     def nome(self, rid):
         r = next((x for x in self.robos if x['id'] == rid), None)
@@ -164,7 +178,7 @@ def ler_mt5(v, cad):
                          com=a['com'] + num(r.iloc[icm]))
                 ops.append(a)
     for o in ops:
-        o['robo'] = cad.achar(o['coment'], o['magic']) or (o['coment'].strip() or 'sem comentário')
+        o['robo'] = cad.achar(o['coment'], o['magic']) or (o['coment'].strip() or 'Manual (sem robô)')
     return ops
 
 
@@ -223,8 +237,31 @@ def ler(path, cad):
         o['liq'] = o['lucro'] + o['swap'] + o['com']
         o['risco'] = abs(o['p0'] - o['sl']) * o['vol'] * 100 if all(map(math.isfinite, (o['p0'], o['sl'], o['vol']))) and o['sl'] else float('nan')
         o['R'] = o['liq'] / o['risco'] if o['risco'] == o['risco'] and o['risco'] > 0 else float('nan')
+        o['variante'] = cad.variante(o['robo'], o['coment'])
+        o['nivel'] = cad.nivel(o['robo'], o['coment'])
     ops.sort(key=lambda o: o['t1'] or o['t0'] or datetime.min)
     return ops
+
+
+def cestas(xs):
+    """Robôs de grade: junta as ordens abertas juntas (mesma variante e lado) numa cesta."""
+    C, abertas = [], {}
+    for o in sorted(xs, key=lambda o: o['t0'] or datetime.min):
+        k = (o.get('variante', ''), o['lado'])
+        c = abertas.get(k)
+        nv = o.get('nivel')
+        if c and o['t0'] and c['fim'] and o['t0'] < c['fim'] and nv != 0:
+            c['ops'].append(o)
+            c['fim'] = max(c['fim'], o['t1'] or c['fim'])
+        else:
+            c = dict(ops=[o], ini=o['t0'], fim=o['t1'], k=k)
+            abertas[k] = c
+            C.append(c)
+    for c in C:
+        c['liq'] = sum(o['liq'] for o in c['ops'])
+        c['niveis'] = len(c['ops'])
+        c['lote'] = sum(o['vol'] for o in c['ops'] if o['vol'] == o['vol'])
+    return C
 
 
 def resumo_robo(ops):
@@ -237,11 +274,12 @@ def resumo_robo(ops):
         dd = max(dd, pk - acc)
     Rs = [o['R'] for o in ops if o['R'] == o['R']]
     ts = [o['t0'] for o in ops if o['t0']] + [o['t1'] for o in ops if o['t1']]
-    meses = max((max(ts) - min(ts)).days / 30.44, 1) if ts else float('nan')
+    dias = (max(ts) - min(ts)).total_seconds() / 86400 if ts else float('nan')
+    meses = max(dias / 30.44, 1) if ts else float('nan')
     return dict(ops=len(ops), liq=sum(liq), pf=ganhos / perdas if perdas else float('inf'), acerto=sum(x > 0 for x in liq) / len(liq) * 100,
                 queda_usd=dd, swap=sum(o['swap'] for o in ops), com=sum(o['com'] for o in ops),
                 R=statistics.mean(Rs) if Rs else float('nan'), nR=len(Rs), ops_mes=len(ops) / meses if meses == meses else float('nan'),
-                ini=min(ts) if ts else None, fim=max(ts) if ts else None)
+                ini=min(ts) if ts else None, fim=max(ts) if ts else None, dias=dias)
 
 
 def fx(v, d=2):
@@ -258,16 +296,49 @@ def relatorio(ops, cad, arquivo):
          '| Robô | Fase | Operações | Por mês | Resultado (US$) | Acerto | PF | R médio | Esperado | Queda (US$) | Swap (US$) |',
          '|---|---|---|---|---|---|---|---|---|---|---|']
     res = {}
+    grades = []
     for rid, xs in sorted(por.items(), key=lambda kv: -len(kv[1])):
         s = resumo_robo(xs)
         r = cad.robo(rid)
         esp = r.get('esperado', {}) if r else {}
         res[rid] = s
+        if r and r.get('familia') == 'grade':
+            grades.append((rid, xs))
+        linhas = [(cad.nome(rid) if r else rid + ' (não cadastrado)', s)]
+        vs = sorted({o.get('variante', '') for o in xs} - {''})
+        if len(vs) > 1:
+            linhas += [('↳ ' + v, resumo_robo([o for o in xs if o.get('variante') == v])) for v in vs]
+        for i, (nm, s) in enumerate(linhas):
+            L.append('| %s | %s | %d | %s | %s | %s%% | %s | %s | %s | %s | %s |' % (
+                nm, (r['fase'] if r else '—') if i == 0 else '', s['ops'], fx(s['ops_mes'], 1) if s['dias'] >= 28 else 'em %s dias' % fx(max(s['dias'], 1), 0), fx(s['liq'], 0),
+                fx(s['acerto'], 0), fx(s['pf']), fx(s['R']) + ('' if s['nR'] == s['ops'] else ' (%d com stop)' % s['nR']),
+                (('%s R, %s/mês' % (fx(esp['R_op']), fx(esp['ops_mes'], 1))) if esp else '—') if i == 0 else '', fx(s['queda_usd'], 0), fx(s['swap'], 0)))
+        continue
         L.append('| %s | %s | %d | %s | %s | %s%% | %s | %s | %s | %s | %s |' % (
             cad.nome(rid) if r else rid + ' (não cadastrado)', r['fase'] if r else '—', s['ops'], fx(s['ops_mes'], 1), fx(s['liq'], 0),
             fx(s['acerto'], 0), fx(s['pf']), fx(s['R']) + ('' if s['nR'] == s['ops'] else ' (%d com stop)' % s['nR']),
             ('%s R, %s/mês' % (fx(esp['R_op']), fx(esp['ops_mes'], 1))) if esp else '—', fx(s['queda_usd'], 0), fx(s['swap'], 0)))
-    novos = [k for k in por if not cad.robo(k)]
+    for rid, xs in grades:
+        C = cestas(xs)
+        ruins = sorted(C, key=lambda c: c['liq'])[:3]
+        L += ['', '## %s por cesta (grade)' % cad.nome(rid), '',
+              'Em robô de grade, cada ordem sozinha quase sempre "ganha"; o que conta é a cesta (todas as ordens abertas juntas).', '',
+              '| Variante | Cestas | Cestas com ganho | Resultado (US$) | Pior cesta (US$) | Máx. ordens numa cesta | Maior lote somado |', '|---|---|---|---|---|---|---|']
+        for v in sorted({c['k'][0] for c in C}) or ['']:
+            cv = [c for c in C if c['k'][0] == v]
+            L.append('| %s | %d | %s%% | %s | %s | %d | %s |' % (v or '—', len(cv), fx(sum(c['liq'] > 0 for c in cv) / len(cv) * 100, 0),
+                     fx(sum(c['liq'] for c in cv), 0), fx(min(c['liq'] for c in cv), 0), max(c['niveis'] for c in cv), fx(max(c['lote'] for c in cv))))
+        ev = sorted([(o['t0'], o['vol']) for o in xs if o['t0'] and o['vol'] == o['vol']] + [(o['t1'], -o['vol']) for o in xs if o['t1'] and o['vol'] == o['vol']],
+                    key=lambda e: (e[0], e[1]))
+        acc = pico = 0.0
+        for _, dv in ev:
+            acc += dv
+            pico = max(pico, acc)
+        L.append('')
+        L.append('Maior exposição ao mesmo tempo: %s lotes abertos (US$ %s por US$ 1 de movimento do preço).' % (fx(pico), fx(pico * 100, 0)))
+        L.append('Piores cestas: ' + '; '.join('%s %s %s, %d ordens, US$ %s' % (c['ini'].strftime('%d/%m %H:%M') if c['ini'] else '?', c['k'][0], c['k'][1],
+                                                                              c['niveis'], fx(c['liq'], 0)) for c in ruins) + '.')
+    novos = [k for k in por if not cad.robo(k) and k != 'Manual (sem robô)']
     if novos:
         L += ['', 'Não cadastrados em `data/robos.json`: %s. Cadastre para entrarem no funil e no analista.' % ', '.join('`%s`' % k for k in novos)]
     L += ['', 'R = resultado líquido (lucro + swap + comissão) ÷ risco no stop inicial da ordem. Sem stop na ordem, não dá para calcular R.',

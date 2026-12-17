@@ -304,6 +304,8 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
   <div id="bdChk" class="scroll"></div>
   <h3>Operações</h3>
   <div id="bdOps" class="scroll"></div>
+  <h3>Agente analista semanal</h3>
+  <p class="mut sm">Todo sábado de manhã o Claude lê este mesmo arquivo do robô, faz os 6 itens da conferência (inclusive entrada contra a abertura da vela e swap), compara com a faixa esperada e manda um relatório na conversa do projeto, com sugestões. Sugestão é só proposta: antes de virar versão, ela é testada no histórico e fora da amostra, e você aprova.</p>
 </section>
 </div>
 
@@ -1046,6 +1048,11 @@ function bdCheck(t,B){const out={};const idx=ts=>{const k=ts.slice(0,10)+'T'+Str
  else if(j>=0&&isFinite(t.risco)){let need=null;for(let k=j;k<B.length&&(!t.t1||B[k].t<=t.t1);k++){if(!B[k].forming&&(B[k].c-t.e)*t.d>=BD.zeroR*t.risco&&(!t.t1||B[k].t<t.t1.slice(0,13))){need=B[k];break}}out.zero=need?['no',`a vela de ${bdTxtT(need.t)} fechou 1R a favor e o stop não foi para a entrada`]:['ok','não chegou a 1R a favor']}else out.zero=['wa','sem preços para conferir'];
  if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*BD.contrato/t.saldo*100;out.lote=[Math.abs(rp-BD.risco*100)<=.3?'ok':'no',`${fmt(rp,2)}% do saldo no stop`]}else out.lote=['wa','sem dados'];
  return out}
+let BDREF=null;fetch('data/referencia_bd.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ops){BDREF=j.ops.map(x=>x[1]);try{if($('bdRes').innerHTML)robo()}catch(e){}}}).catch(()=>{});
+function bdFaixa(Rs){const n=Rs.length;if(!n||!BDREF)return'';const sims=5000,so=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ for(let k=0;k<sims;k++){let s=0;for(let i=0;i<n;i++)s+=BDREF[Math.floor(rnd()*BDREF.length)];so.push(s)}so.sort((a,b)=>a-b);
+ const sum=Rs.reduce((a,b)=>a+b,0),pc=so.filter(x=>x<=sum).length/sims*100,q=p=>so[Math.min(sims-1,Math.floor(p*sims))];
+ return`<b>Faixa esperada:</b> sorteando ${n} operações do teste longo (2017-2026), 90% das somas ficam entre ${fmt(q(.05),1)} R e ${fmt(q(.95),1)} R. A demo soma ${fmt(sum,1)} R, no percentil ${fmt(pc,0)}${pc<5?' (abaixo do esperado)':pc>95?' (acima do esperado)':' (dentro do esperado)'}. Sem swap nem comissão, nos dois lados.`}
 function bdDiario(B){let txt='';try{txt=localStorage.getItem('mesa.bd')||''}catch(e){}
  if(!txt){$('bdRes').innerHTML='<p class="mut">Nenhum arquivo do robô carregado ainda.</p>';$('bdEq').innerHTML='';$('bdChk').innerHTML='';$('bdOps').innerHTML='';S.bdTxt='';return}
  let R;try{R=bdParse(txt)}catch(e){$('bdMsg').textContent='Não consegui ler: '+e.message;return}
@@ -1059,6 +1066,7 @@ function bdDiario(B){let txt='';try{txt=localStorage.getItem('mesa.bd')||''}catc
  S.bdTxt=alerts.length?'Atenção':`${cl.length} operaç${cl.length===1?'ão':'ões'}`;
  $('bdRes').innerHTML=`${alerts.length?`<div class="card" style="border-color:#ff7d7d">${alerts.map(a=>`<p class="no"><b>${esc(a)}</b></p>`).join('')}</div>`:'<p class="ok"><b>Dentro do roteiro:</b> sem erro de execução, queda e perda do dia abaixo dos limites.</p>'}
   <div class="grid kp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><span class="sm mut">Resultado</span><br><b class="${net>=0?'ok':'no'}">${usd(net)}</b><br><span class="sm">${ini?fmt(net/ini*100,2)+'% da conta':''}</span></div><div><span class="sm mut">Operações fechadas</span><br><b>${cl.length}</b><br><span class="sm">${win} com ganho${tr.length>cl.length?' · 1 aberta':''}</span></div><div><span class="sm mut">Média por operação</span><br><b>${Rs.length?fmt(Rs.reduce((a,b)=>a+b,0)/Rs.length,2)+' R':'—'}</b><br><span class="sm">histórico: ~+0,10 R</span></div><div><span class="sm mut">Maior queda</span><br><b class="${dd>BD.ddMax?'no':''}">${fmt(dd,1)}%</b><br><span class="sm">limite do roteiro: ${BD.ddMax}%</span></div></div>
+  <p class="sm">${bdFaixa(Rs)}</p>
   <p class="sm mut">R = resultado ÷ 1% do saldo na entrada (o risco do roteiro). Com poucas operações, o resultado diz pouco sobre o robô ganhar; a demo prova se ele executa certo.</p>`;
  draw($('bdEq'),[{v:pats.map(r=>r.pat),c:K.gold,w:2}],{xt:pats.length?[bdTxtT(pats[0].t).slice(0,10),bdTxtT(pats[pats.length-1].t).slice(0,10)]:[]});
  const wk=t=>{const d=new Date(t.slice(0,10)+'T12:00:00Z'),day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);return d.toISOString().slice(0,10)},W={};

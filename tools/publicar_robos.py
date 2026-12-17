@@ -14,10 +14,11 @@ import os, re, shutil, sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/robos'
-ROBOS = ['BlueDragon', 'RedDragonPT', 'GradeProtegida', 'OuroFaixa']
+ROBOS = ['BlueDragon', 'BlueEagle', 'RedDragonPT', 'GradeProtegida', 'OuroFaixa']
 # manual/histórico de cada robô: arquivo no repo -> prefixo no download
 DOCS = {'RedDragonPT': {'presets/LEIAME.md': 'LEIAME_RedDragonPT', 'presets/VERSOES.md': 'VERSOES_RedDragonPT'},
-        'BlueDragon': {'presets/VERSOES_BlueDragon.md': 'VERSOES_BlueDragon'}}
+        'BlueDragon': {'presets/VERSOES_BlueDragon.md': 'VERSOES_BlueDragon'},
+        'BlueEagle': {'presets/VERSOES_BlueEagle.md': 'VERSOES_BlueEagle'}}
 
 
 def versao(robo):

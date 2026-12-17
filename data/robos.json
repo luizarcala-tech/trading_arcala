@@ -148,6 +148,39 @@
     "tools/pesquisa_ouro.py",
     "tools/historico_ouro.py"
    ]
+  },
+  {
+   "id": "blueeagle",
+   "nome": "Blue Eagle",
+   "versao": "0.10",
+   "arquivo": "BlueEagle.mq5",
+   "magic": 20261220,
+   "csv": "BlueEagle_",
+   "ativo": "30 pares de forex (majors, cruzados, USDSEK, USDNOK)",
+   "tempo": "H4",
+   "estilo": "Regras do Blue Dragon 1.0 em vários pares de forex, num gráfico só",
+   "familia": "rompimento_canal",
+   "fase": "reprovado",
+   "proximo": "Simulação 2011-2018 (Dukascopy, spread real, comissão US$7/lote, swap estimado): -0,05R por operação na média dos 30 pares, vantagem bruta ~0 antes dos custos; escolher pares em 2011-14 não previu 2015-18 (2 de 11 seguiram positivos). Correlação com o Blue Dragon no ouro 0,15 (diversificaria se tivesse vantagem). Volta só se um teste no MT5 de 2019-2026 der PF >= 1,2 nas duas metades.",
+   "regras": {
+    "tipo": "rompimento_canal",
+    "canal": 20,
+    "atr": 14,
+    "stop_atr": 2,
+    "alvo_rr": 3,
+    "zero_r": 1,
+    "folga_pts": 30,
+    "max_pos": 5,
+    "max_por_moeda": 2
+   },
+   "risco_pct": 0.5,
+   "limites": {
+    "queda_pct": 15,
+    "perda_dia_pct": 3
+   },
+   "pesquisa": [
+    "tools/pesquisa_blueeagle.py"
+   ]
   }
  ]
 }

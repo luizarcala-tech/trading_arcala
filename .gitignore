@@ -5,3 +5,4 @@ __pycache__/
 .venv/
 data/historico_m5/
 data/historico_m1/
+data/historico_fx_m5/

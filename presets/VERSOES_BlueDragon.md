@@ -77,6 +77,10 @@ Preset `BlueDragon_v1.00_Preteste.set`: otimiza canal (10 a 60), período do ATR
 4. Quando acabar, exporte as abas de resultado e de forward (ou mande print) e me envie.
 Como leio: só vale combinação que melhora as duas metades (2017-2021 e 2022-2026), com PF acima de 1,2 e queda abaixo de 20%, e cujas combinações vizinhas também sejam boas (resultado isolado é sorte). Quanto mais parâmetros otimizados, maior o risco de ajustar ao passado; por isso o preteste só indica direções para a 1.1, e cada candidato precisa de teste separado depois.
 
+## Triagem em simulação no lugar da otimização do MT5 (17/12/2026)
+
+O MT5 do dono travou na otimização, então a grade foi rodada na simulação (`tools/pesquisa_bluedragon_grade10.py`: 320 combinações de canal 10-60, stop 1,5-3 ATR, alvo 2-5x e zero a zero 0-2x; 2011-14 contra 2015-18, 4 fusos, com swap). Base (20/2/3/1): +0,063R e +0,080R. Padrões: canal maior e stop menor ajudam (stop 1,5 a melhor média, 2,5 e 3 pioram, o que concorda com o Teste2a_Stop25 do MT5); zero a zero em 1x é o melhor valor médio; alvo 4x ou 5x só ajuda com canal 60. Só 101 das 320 combinações foram positivas nas duas metades. Candidatos para teste no MT5 (um por vez, 2017-2026, US$500 mil, H4): `Cand1` canal 60/stop 1,5/alvo 4/zero 1 (+0,153R e +0,152R, 247 operações), `Cand2` canal 40 (+0,147R e +0,089R), `Cand3` canal 60 com stop 2 (+0,096R e +0,101R). Aviso: escolha feita em grade, então os números têm viés; o MT5 decide.
+
 ## Roteiro da 1.1 (lotes B e C; dono pediu em 16/12/2026)
 
 Cada item entra desligado, é ligado um por vez, e só fica o que melhorar 2017-2021 e 2022-2026 (PF >= 1,2, queda < 20%).

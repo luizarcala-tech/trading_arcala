@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v1.00)                                          |
+//| BlueDragon.mq5  (v1.10)                                          |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
@@ -7,38 +7,50 @@
 //|  1. Sinal no tempo gráfico InpTempo (padrão H4), só com a vela   |
 //|     fechada: fechou acima da máxima das InpCanal velas           |
 //|     anteriores = compra; abaixo da mínima = venda.               |
-//|  2. Entra na abertura da vela seguinte. Uma posição por vez.     |
+//|  2. Entra na abertura da vela seguinte.                          |
 //|  3. Stop = InpStopATR x ATR(14) do mesmo tempo gráfico, gravado  |
 //|     na ordem. Alvo = InpAlvoRR x o stop (padrão 3 para 1).       |
 //|  4. Zero a zero: quando uma vela fecha InpZeroAZeroR vezes o     |
 //|     risco a favor, o stop vai para a entrada (+ folga de custo). |
-//|  5. Opcional: depois do zero a zero, o stop acompanha o preço a  |
-//|     InpTrailATR x ATR do fechamento (0 = desligado).             |
-//|  6. Lote calculado para perder InpRiscoPct do saldo no stop.     |
+//|  5. NOVO NA 1.1 (piramidar): com uma posição já no zero a zero,  |
+//|     um sinal novo no MESMO sentido abre outra posição, até       |
+//|     InpMaxPosicoes. Só uma posição por vez corre risco; as       |
+//|     outras já têm o stop na entrada.                             |
+//|  6. NOVO NA 1.1 (juntar stops): ao somar posição, o stop das     |
+//|     antigas sobe até o stop da nova (trava lucro na tendência).  |
+//|  7. Lote calculado para perder InpRiscoPct do saldo no stop.     |
 //|                                                                  |
-//| PESQUISA (tools/pesquisa_bluedragon.py; 720 combinações)         |
-//|  Padrão (H4, canal 20, stop 2 ATR, alvo 3x, zero a zero em 1x),  |
-//|  risco 1% por operação, custo US$0,17 a US$3.700:                |
-//|   - ticks Dukascopy 2011-2018: 357 operações, +0,20R em média,   |
-//|     +93% no total, queda máxima 13%, positivo em 7 de 8 anos.    |
-//|     Com custo de US$0,45: +0,16R, +73%.                          |
-//|   - 2026 (M5 do MT5): 49 operações, +0,22R, +11%, queda 4%.      |
-//|  No H4, 195 de 218 combinações deram lucro nos três períodos.    |
-//|  Pior sequência: 7 a 9 perdas seguidas. Acerto ~45-50%.          |
-//|  Não testado em 2019-2025. Rode no Testador antes de usar.       |
-//|  Ainda não foi compilado num MT5 real.                           |
+//| PESQUISA DA 1.1 (tools/motor_bd11.py, pesquisa_bluedragon_11b.py)|
+//|  Motor calibrado no MT5 do dono: em 2026, 46 de 46 operações     |
+//|  da 1.0 iguais às do Testador. Swap como o Testador cobra.       |
+//|  Ouro Dukascopy 2011-2018 + 2026, risco 1%, swap proporcional:   |
+//|   1.0 (1 posição):          +0,12R / +0,10R por operação nas     |
+//|                             metades 2011-14 / 2015-18, +42%,     |
+//|                             queda 18%; 2026 +13%.                |
+//|   1.1 (3 posições + juntar): +0,16R / +0,27R, +196%, queda 24%;  |
+//|                             2026 +24%, queda 8%.                 |
+//|  Melhor que a 1.0 no total com o fuso da corretora deslocado     |
+//|  1 hora para os dois lados. Não testado em 2019-2025: o Testador |
+//|  do MT5 é quem decide. Ainda não foi compilado num MT5 real.     |
 //+------------------------------------------------------------------+
-// VERSÃO 1.0 (lote A da evolução da 0.10; regras de entrada e saída IGUAIS às da 0.10)
-//  Novidades, todas opcionais e com padrão = 0.10:
+// VERSÃO 1.1 (17/12/2026, a partir da 1.0; com InpMaxPosicoes = 1 e as opções novas desligadas = 1.0)
+//  - InpMaxPosicoes (padrão 3) e InpJuntarStops (padrão ligado): piramidar a favor da tendência.
+//  - InpZeroCobreSwap: o stop do zero a zero sobe para cobrir o swap já pago (desligado: efeito misto).
+//  - InpDiasMax: fecha a posição depois de X dias corridos (desligado; 10-12 dias reduziu a queda na simulação).
+//  - InpFecharVirada: na virada do dia fecha quem ainda corre risco (desligado; queda menor, lucro menor).
+//  - InpPerdaSemanalPct: perda da semana que pausa até segunda (desligado).
+//  - Painel: várias posições, risco por operação em dinheiro, quanto os stops perdem ou travam.
+//  - Registro CSV: mesmas colunas; o detalhe ganha "pos <número>" e resultado/swap/comissão em toda saída.
+//  - Precisa de conta hedge (cada posição com seu stop e alvo). Em conta netting fica com 1 posição.
+// VERSÃO 1.0 (16/12/2026, lote A da evolução da 0.10; regras de entrada e saída IGUAIS às da 0.10)
 //   - InpModoTamanho: tamanho da operação por risco %, alvo em US$ ou alvo em % do saldo.
 //   - InpPerdaDiaPatrimonio: perda do dia medida sobre o patrimônio do início do dia.
 //   - InpTempo = Atual: o sinal segue o tempo do gráfico (padrão H4 fixo), com a trava InpTempoMinimo.
 //   - InpAvisoLote: avisa na tela quando o lote calculado fica abaixo do mínimo da corretora.
 //  NÃO levou da 0.11/0.12: stop móvel ligado, filtro EMA200, meta do dia (pioraram no Testador).
-//  Ainda não foi compilada num MT5 real.
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.00"
-#property description "Blue Dragon 1.0: rompimento a favor da tendência com stop, alvo 3x e zero a zero (evolução da 0.10)."
+#property version   "1.10"
+#property description "Blue Dragon 1.1: rompimento a favor da tendência com stop, alvo 3x, zero a zero e até 3 posições somadas a favor."
 
 #include <Trade\Trade.mqh>
 
@@ -69,8 +81,18 @@ input int    InpFolgaPontos       = 30;    // Folga do zero a zero acima/abaixo 
 input double InpTrailATR          = 0.0;   // Depois do zero a zero, stop acompanha a X ATR do fechamento (0 = desliga)
 input double InpLoteMaxOrdem      = 5.0;   // Lote máximo por ordem (trava)
 
+input group "Piramidar (1.1)"
+input int    InpMaxPosicoes       = 3;     // Máximo de posições ao mesmo tempo (1 = como a 1.0)
+input bool   InpJuntarStops       = true;  // Ao somar posição, sobe o stop das antigas até o stop da nova
+
+input group "Saídas extras (1.1, desligadas = como a 1.0)"
+input bool   InpZeroCobreSwap     = false; // Zero a zero cobre o swap já pago (o stop anda a cada vela conforme o swap)
+input int    InpDiasMax           = 0;     // Fecha a posição depois de X dias corridos (0 = desliga)
+input bool   InpFecharVirada      = false; // Na virada do dia, fecha as posições que ainda correm risco
+
 input group "Travas (0 = desliga)"
 input double InpPerdaDiariaPct    = 3.0;   // Perda do dia (% do saldo do início do dia) que fecha tudo e pausa até amanhã
+input double InpPerdaSemanalPct   = 0.0;   // Perda da semana (% do saldo do início da semana) que fecha tudo e pausa até segunda
 input bool   InpPerdaDiaPatrimonio = false; // Medir a perda do dia sobre o patrimônio do início do dia (inclui posição aberta); desligado = como a 0.10
 input bool   InpAvisoLote         = true;  // Avisar na tela quando o lote fica abaixo do mínimo da corretora
 input double InpNivelMargemMin    = 300;   // Não abre se o nível de margem ficar abaixo disto (%)
@@ -91,13 +113,16 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "1.0"
+#define VERSAO "1.1"
 
 CTrade   trade;
 int      hATR = INVALID_HANDLE;
 ENUM_TIMEFRAMES Tempo = PERIOD_H4;   // tempo realmente usado (InpTempo, ou o do gráfico se InpTempo = Atual)
 bool     pausaManual = false;
 datetime pausaDiaAte = 0;
+datetime pausaSemanaAte = 0;
+datetime diaVisto = 0;               // dia do servidor já processado (saída por tempo e virada)
+int      maxPos = 1;                 // InpMaxPosicoes, ou 1 em conta netting
 datetime ultimaVela = 0;
 datetime ultimoAvisoLote = 0;
 datetime proxNoticia = 0;
@@ -141,7 +166,8 @@ int OnInit()
 {
    if(InpCanal < 2 || InpATRPeriodo < 2 || InpRiscoPct <= 0 || InpRiscoPct > 5 || InpStopATR <= 0 ||
       InpAlvoRR < 0 || InpZeroAZeroR < 0 || InpTrailATR < 0 || InpTentativas < 1 || InpTentativas > 10 ||
-      InpHoraInicio < 0 || InpHoraFim > 24 || InpHoraInicio >= InpHoraFim)
+      InpHoraInicio < 0 || InpHoraFim > 24 || InpHoraInicio >= InpHoraFim ||
+      InpMaxPosicoes < 1 || InpMaxPosicoes > 5 || InpDiasMax < 0 || InpPerdaSemanalPct < 0)
    {
       Print("BlueDragon: parâmetros inválidos.");
       return(INIT_PARAMETERS_INCORRECT);
@@ -166,10 +192,19 @@ int OnInit()
    }
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(20);
+   maxPos = InpMaxPosicoes;
+   if(maxPos > 1 && AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
+   {
+      maxPos = 1;   // em conta netting as posições se juntam numa só: cada uma não teria seu stop e alvo
+      Print("BlueDragon: a conta não é hedge; o robô vai operar com 1 posição por vez (como a 1.0).");
+   }
    pausaManual = GVGet("pausa", 0) > 0;
    pausaDiaAte = (datetime)(long)GVGet("pausaDiaAte", 0);
+   pausaSemanaAte = (datetime)(long)GVGet("pausaSemanaAte", 0);
    ultimaVela  = iTime(_Symbol, Tempo, 0);   // não entra no meio de uma vela já começada
-   Registrar("inicio", -1, 0, 0, "versao " + VERSAO);
+   diaVisto    = InicioDoDia(TimeCurrent());
+   LimparRiscosAntigos();
+   Registrar("inicio", -1, 0, 0, "versao " + VERSAO + " posicoes " + (string)maxPos);
    if(InpPainel) CriarPainel();
    EventSetTimer(1);
    return(INIT_SUCCEEDED);
@@ -193,7 +228,7 @@ bool MinhaPosicao(ulong ticket)
           PositionGetInteger(POSITION_MAGIC) == (long)InpMagic);
 }
 
-// Devolve o ticket da posição do robô (0 = nenhuma) e deixa ela selecionada
+// Devolve o ticket de uma posição do robô (0 = nenhuma) e deixa ela selecionada
 ulong MinhaPosicaoAberta()
 {
    for(int i = PositionsTotal() - 1; i >= 0; i--)
@@ -204,6 +239,91 @@ ulong MinhaPosicaoAberta()
    return(0);
 }
 
+// Tickets das posições do robô, da mais antiga para a mais nova. Devolve quantas são.
+int MinhasPosicoes(ulong &tks[])
+{
+   ArrayResize(tks, 0);
+   long tempos[];
+   ArrayResize(tempos, 0);
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      ulong tk = PositionGetTicket(i);
+      if(tk == 0 || !MinhaPosicao(tk)) continue;
+      long t = PositionGetInteger(POSITION_TIME_MSC);
+      int n = ArraySize(tks);
+      ArrayResize(tks, n + 1);
+      ArrayResize(tempos, n + 1);
+      int j = n;
+      while(j > 0 && tempos[j - 1] > t) { tks[j] = tks[j - 1]; tempos[j] = tempos[j - 1]; j--; }
+      tks[j] = tk; tempos[j] = t;
+   }
+   return(ArraySize(tks));
+}
+
+// Lado da posição selecionada: 1 compra, -1 venda
+int DirSelecionada() { return((PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1); }
+
+// A posição selecionada já tem o stop na entrada ou além (não corre mais risco de preço)
+bool NoZeroSelecionada()
+{
+   int    dir = DirSelecionada();
+   double e   = PositionGetDouble(POSITION_PRICE_OPEN);
+   double sl  = PositionGetDouble(POSITION_SL);
+   return((sl > 0) && ((dir == 1 && sl >= e) || (dir == -1 && sl <= e)));
+}
+
+// Distância original do stop de cada posição, guardada pelo número da posição
+string ChaveRisco(long posId) { return("r" + (string)posId); }
+
+double RiscoSelecionada()
+{
+   double r = GVGet(ChaveRisco(PositionGetInteger(POSITION_IDENTIFIER)), 0.0);
+   if(r > 0) return(r);
+   double e  = PositionGetDouble(POSITION_PRICE_OPEN);
+   double sl = PositionGetDouble(POSITION_SL);
+   int   dir = DirSelecionada();
+   if(sl > 0 && (e - sl) * dir > 0) return((e - sl) * dir);   // stop ainda no lugar original
+   return(GVGet("risco", 0.0));                                // posição aberta pela 1.0
+}
+
+// Apaga as distâncias guardadas de posições que já fecharam
+void LimparRiscosAntigos()
+{
+   string pre = NomeGV("r");
+   for(int i = GlobalVariablesTotal() - 1; i >= 0; i--)
+   {
+      string nome = GlobalVariableName(i);
+      if(StringFind(nome, pre) != 0) continue;
+      long id = StringToInteger(StringSubstr(nome, StringLen(pre)));
+      if(id <= 0) continue;
+      bool aberta = false;
+      for(int k = PositionsTotal() - 1; k >= 0 && !aberta; k--)
+      {
+         ulong tk = PositionGetTicket(k);
+         if(tk > 0 && PositionGetInteger(POSITION_IDENTIFIER) == id) aberta = true;
+      }
+      if(!aberta) GlobalVariableDel(nome);
+   }
+}
+
+double ValorPorPreco()
+{
+   double tickValor = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
+   double tickTam   = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
+   if(tickValor <= 0 || tickTam <= 0) return(0.0);
+   return(tickValor / tickTam);
+}
+
+// "; resultado X; swap Y; comissao Z; pos N" de um negócio, para o registro
+string InfoNegocio(ulong deal)
+{
+   if(deal == 0 || !HistoryDealSelect(deal)) return("");
+   return("; resultado " + DoubleToString(HistoryDealGetDouble(deal, DEAL_PROFIT), 2) +
+          "; swap " + DoubleToString(HistoryDealGetDouble(deal, DEAL_SWAP), 2) +
+          "; comissao " + DoubleToString(HistoryDealGetDouble(deal, DEAL_COMMISSION), 2) +
+          "; pos " + (string)HistoryDealGetInteger(deal, DEAL_POSITION_ID));
+}
+
 bool RecusaPorPreco(uint rc)
 {
    return(rc == TRADE_RETCODE_REQUOTE || rc == TRADE_RETCODE_PRICE_CHANGED ||
@@ -211,24 +331,35 @@ bool RecusaPorPreco(uint rc)
           rc == TRADE_RETCODE_CONNECTION);
 }
 
+bool FecharPosicao(ulong tk, string motivo)
+{
+   if(!MinhaPosicao(tk)) return(false);
+   int lado = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 0 : 1;
+   double vol = PositionGetDouble(POSITION_VOLUME);
+   long posId = PositionGetInteger(POSITION_IDENTIFIER);
+   bool ok = false;
+   for(int t = 0; t < InpTentativas && !ok; t++)
+   {
+      ok = trade.PositionClose(tk);
+      if(!ok && !RecusaPorPreco(trade.ResultRetcode())) break;
+      if(!ok) Sleep(300);
+   }
+   if(ok)
+   {
+      string info = InfoNegocio(trade.ResultDeal());
+      if(info == "") info = "; pos " + (string)posId;
+      Registrar("fechou", lado, vol, trade.ResultPrice(), motivo + info);
+      GlobalVariableDel(NomeGV(ChaveRisco(posId)));
+   }
+   else Registrar("falha_fechar", lado, vol, 0, motivo + ": " + trade.ResultRetcodeDescription() + "; pos " + (string)posId);
+   return(ok);
+}
+
 void FecharTudo(string motivo)
 {
-   for(int i = PositionsTotal() - 1; i >= 0; i--)
-   {
-      ulong tk = PositionGetTicket(i);
-      if(tk == 0 || !MinhaPosicao(tk)) continue;
-      int lado = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 0 : 1;
-      double vol = PositionGetDouble(POSITION_VOLUME);
-      bool ok = false;
-      for(int t = 0; t < InpTentativas && !ok; t++)
-      {
-         ok = trade.PositionClose(tk);
-         if(!ok && !RecusaPorPreco(trade.ResultRetcode())) break;
-         if(!ok) Sleep(300);
-      }
-      if(ok) Registrar("fechou", lado, vol, trade.ResultPrice(), motivo);
-      else   Registrar("falha_fechar", lado, vol, 0, motivo + ": " + trade.ResultRetcodeDescription());
-   }
+   ulong tks[];
+   int n = MinhasPosicoes(tks);
+   for(int i = 0; i < n; i++) FecharPosicao(tks[i], motivo);
 }
 
 bool MudarStop(ulong tk, double novoSL, string motivo)
@@ -242,16 +373,19 @@ bool MudarStop(ulong tk, double novoSL, string motivo)
    // a corretora recusa stop do lado errado do preço ou perto demais: tenta de novo na próxima vela
    if((atual - novoSL) * dir <= minimo)
    {
-      Registrar("stop_adiado", dir == 1 ? 0 : 1, 0, novoSL, motivo + ": preço voltou para perto do novo stop");
+      Registrar("stop_adiado", dir == 1 ? 0 : 1, 0, novoSL, motivo + ": preço voltou para perto do novo stop; pos " +
+                (string)PositionGetInteger(POSITION_IDENTIFIER));
       return(false);
    }
    if(!trade.PositionModify(tk, novoSL, tp))
    {
-      Registrar("falha_stop", -1, 0, novoSL, trade.ResultRetcodeDescription());
+      Registrar("falha_stop", -1, 0, novoSL, trade.ResultRetcodeDescription() + "; pos " + (string)PositionGetInteger(POSITION_IDENTIFIER));
       return(false);
    }
+   if(!PositionSelectByTicket(tk)) return(true);
    int lado = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 0 : 1;
-   Registrar("stop", lado, PositionGetDouble(POSITION_VOLUME), novoSL, motivo);
+   Registrar("stop", lado, PositionGetDouble(POSITION_VOLUME), novoSL,
+             motivo + "; pos " + (string)PositionGetInteger(POSITION_IDENTIFIER));
    return(true);
 }
 
@@ -326,10 +460,18 @@ double PatrimonioInicioDia()
    return(GVGet("eqDia", AccountInfoDouble(ACCOUNT_EQUITY)));
 }
 
-double ResultadoDia(double &saldoInicioDia)
+datetime InicioDaSemana(datetime t)
+{
+   MqlDateTime d;
+   TimeToStruct(t, d);
+   return(InicioDoDia(t) - ((d.day_of_week + 6) % 7) * 86400);   // segunda-feira 00:00 do servidor
+}
+
+// Resultado do robô desde 'inicio' (fechado + todas as posições abertas) e o saldo naquele momento
+double ResultadoDesde(datetime inicio, double &saldoInicio)
 {
    double fechado = 0.0;
-   if(HistorySelect(InicioDoDia(TimeCurrent()), TimeCurrent() + 60))
+   if(HistorySelect(inicio, TimeCurrent() + 60))
    {
       int total = HistoryDealsTotal();
       for(int i = 0; i < total; i++)
@@ -343,11 +485,17 @@ double ResultadoDia(double &saldoInicioDia)
       }
    }
    double flut = 0.0;
-   ulong tk = MinhaPosicaoAberta();
-   if(tk > 0) flut = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
-   saldoInicioDia = AccountInfoDouble(ACCOUNT_BALANCE) - fechado;
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      ulong tk = PositionGetTicket(i);
+      if(tk == 0 || !MinhaPosicao(tk)) continue;
+      flut += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+   }
+   saldoInicio = AccountInfoDouble(ACCOUNT_BALANCE) - fechado;
    return(fechado + flut);
 }
+
+double ResultadoDia(double &saldoInicioDia) { return(ResultadoDesde(InicioDoDia(TimeCurrent()), saldoInicioDia)); }
 
 //+------------------------------------------------------------------+
 //| Notícias de alto impacto do USD (calendário do MT5)              |
@@ -387,6 +535,7 @@ string MotivoPausa()
 {
    if(pausaManual) return("pausado no botão");
    if(pausaDiaAte > TimeCurrent()) return("perda diária atingida");
+   if(pausaSemanaAte > TimeCurrent()) return("perda semanal atingida");
    if(PertoDeNoticia()) return("perto de notícia");
    return("");
 }
@@ -436,7 +585,8 @@ void AvisarSemLote(int lado, double dist)
    }
 }
 
-void TentarEntrar(int lado, double atr)
+// camada: 1 = primeira posição; 2 em diante = posição somada (todas as outras já no zero a zero)
+void TentarEntrar(int lado, double atr, int camada)
 {
    if(lado == 0 && !InpCompras) return;
    if(lado == 1 && !InpVendas)  return;
@@ -487,11 +637,55 @@ void TentarEntrar(int lado, double atr)
    }
    if(ok)
    {
-      GVSet("risco", dist);   // distância original do stop, usada no zero a zero
+      // número da posição: o do negócio de entrada (igual ao da ordem que abriu, na regra do MT5)
+      long   posId = (long)trade.ResultOrder();
+      double comissao = 0.0;
+      ulong  deal = trade.ResultDeal();
+      if(deal > 0 && HistoryDealSelect(deal))
+      {
+         posId = HistoryDealGetInteger(deal, DEAL_POSITION_ID);
+         comissao = HistoryDealGetDouble(deal, DEAL_COMMISSION);
+      }
+      GVSet(ChaveRisco(posId), dist);   // distância original do stop, usada no zero a zero
       Registrar("entrada", lado, lote, trade.ResultPrice(),
-                StringFormat("stop %s alvo %s risco %.2f", DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), dist));
+                StringFormat("stop %s alvo %s risco %.2f", DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), dist) +
+                "; camada " + (string)camada + "/" + (string)maxPos + "; comissao " + DoubleToString(comissao, 2) +
+                "; pos " + (string)posId);
+      if(camada > 1 && InpJuntarStops) JuntarStops(lado == 0 ? 1 : -1, NormalizeDouble(sl, _Digits), posId);
    }
    else Registrar("recusada", lado, lote, 0, trade.ResultRetcodeDescription());
+}
+
+// Sobe (compra) ou desce (venda) o stop das posições antigas do mesmo lado até o stop da posição nova
+void JuntarStops(int dir, double slNovo, long posNova)
+{
+   ulong tks[];
+   int n = MinhasPosicoes(tks);
+   for(int i = 0; i < n; i++)
+   {
+      if(!PositionSelectByTicket(tks[i])) continue;
+      if(PositionGetInteger(POSITION_IDENTIFIER) == posNova) continue;
+      if(DirSelecionada() != dir) continue;
+      double sl = PositionGetDouble(POSITION_SL);
+      if((slNovo - sl) * dir > _Point) MudarStop(tks[i], slNovo, "juntar stops");
+   }
+}
+
+// Pode abrir no lado pedido? Sem posição: sim. Com posição: só no mesmo lado, todas no zero a zero e abaixo do máximo.
+// Devolve a camada da nova posição (0 = não pode).
+int CamadaPermitida(int dir)
+{
+   ulong tks[];
+   int n = MinhasPosicoes(tks);
+   if(n == 0) return(1);
+   if(n >= maxPos) return(0);
+   for(int i = 0; i < n; i++)
+   {
+      if(!PositionSelectByTicket(tks[i])) return(0);
+      if(DirSelecionada() != dir) return(0);
+      if(!NoZeroSelecionada()) return(0);
+   }
+   return(n + 1);
 }
 
 //+------------------------------------------------------------------+
@@ -500,21 +694,32 @@ void TentarEntrar(int lado, double atr)
 void GerirPosicao(ulong tk, double atr)
 {
    if(!PositionSelectByTicket(tk)) return;
-   int    dir   = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1;
+   int    dir   = DirSelecionada();
    double e     = PositionGetDouble(POSITION_PRICE_OPEN);
    double sl    = PositionGetDouble(POSITION_SL);
-   double risco = GVGet("risco", 0.0);
-   if(risco <= 0 && sl > 0) risco = MathAbs(e - sl);
-   if(risco <= 0) return;
+   double risco = RiscoSelecionada();
    double c = FechamentoAnterior();
    if(c <= 0) return;
 
+   // folga do zero a zero: custo + (opcional) swap já pago, convertido em preço
    double folga = InpFolgaPontos * _Point;
-   bool noZero = (sl > 0) && ((dir == 1 && sl >= e) || (dir == -1 && sl <= e));
+   if(InpZeroCobreSwap)
+   {
+      double swap = PositionGetDouble(POSITION_SWAP);
+      double vol  = PositionGetDouble(POSITION_VOLUME);
+      double vpp  = ValorPorPreco();
+      if(swap < 0 && vol > 0 && vpp > 0) folga += -swap / (vol * vpp);
+   }
+   bool noZero = NoZeroSelecionada();
 
-   if(InpZeroAZeroR > 0 && !noZero && (c - e) * dir >= InpZeroAZeroR * risco)
+   if(InpZeroAZeroR > 0 && !noZero && risco > 0 && (c - e) * dir >= InpZeroAZeroR * risco)
    {
       if(MudarStop(tk, e + dir * folga, "zero a zero")) noZero = true;
+   }
+   else if(InpZeroCobreSwap && noZero)
+   {
+      double novo = NormalizeDouble(e + dir * folga, _Digits);
+      if((novo - sl) * dir > _Point) MudarStop(tk, novo, "zero a zero cobre swap");
    }
    if(InpTrailATR > 0 && noZero && atr > 0)
    {
@@ -522,6 +727,24 @@ void GerirPosicao(ulong tk, double atr)
       if(PositionSelectByTicket(tk)) sl = PositionGetDouble(POSITION_SL);
       if((dir == 1 && novo > sl + _Point) || (dir == -1 && novo < sl - _Point))
          MudarStop(tk, novo, "stop móvel");
+   }
+}
+
+// Na virada do dia do servidor: saída por tempo e fechamento de quem ainda corre risco (opcionais)
+void ViradaDoDia()
+{
+   datetime hoje = InicioDoDia(TimeCurrent());
+   if(hoje == diaVisto) return;
+   diaVisto = hoje;
+   if(InpDiasMax <= 0 && !InpFecharVirada) return;
+   ulong tks[];
+   int n = MinhasPosicoes(tks);
+   for(int i = 0; i < n; i++)
+   {
+      if(!PositionSelectByTicket(tks[i])) continue;
+      int dias = (int)((hoje - InicioDoDia((datetime)PositionGetInteger(POSITION_TIME))) / 86400);
+      if(InpDiasMax > 0 && dias >= InpDiasMax) FecharPosicao(tks[i], "tempo: " + (string)dias + " dias");
+      else if(InpFecharVirada && !NoZeroSelecionada()) FecharPosicao(tks[i], "virada do dia");
    }
 }
 
@@ -547,6 +770,19 @@ void OnTick()
          GVSet("pausaDiaAte", (double)pausaDiaAte);
       }
    }
+   // Perda semanal (opcional)
+   if(InpPerdaSemanalPct > 0 && pausaSemanaAte <= TimeCurrent())
+   {
+      double saldoSem;
+      double res = ResultadoDesde(InicioDaSemana(TimeCurrent()), saldoSem);
+      if(saldoSem > 0 && res <= -saldoSem * InpPerdaSemanalPct / 100.0)
+      {
+         FecharTudo("perda semanal");
+         pausaSemanaAte = InicioDaSemana(TimeCurrent()) + 7 * 86400;
+         GVSet("pausaSemanaAte", (double)pausaSemanaAte);
+         Registrar("perda_semana", -1, 0, 0, StringFormat("resultado da semana %.2f", res));
+      }
+   }
 
    // Sexta-feira (opcional)
    MqlDateTime t;
@@ -554,50 +790,61 @@ void OnTick()
    if(InpFecharSexta && t.day_of_week == 5 && t.hour >= InpHoraSexta && MinhaPosicaoAberta() > 0)
       FecharTudo("fechamento de sexta");
 
+   // Virada do dia: saída por tempo e de quem corre risco (opcionais), antes da gestão da vela
+   ViradaDoDia();
+
    // Tudo o mais só na virada da vela do sinal
    datetime vela = iTime(_Symbol, Tempo, 0);
    if(vela == 0 || vela == ultimaVela) { if(InpPainel) AtualizarPainel(); return; }
    ultimaVela = vela;
 
    double atr = Buffer(hATR, 1);
-   ulong tk = MinhaPosicaoAberta();
-   if(tk > 0)
-   {
-      GerirPosicao(tk, atr);
-   }
-   else if(MotivoPausa() == "" && atr > 0)
+   ulong tks[];
+   int n = MinhasPosicoes(tks);
+   for(int i = 0; i < n; i++) GerirPosicao(tks[i], atr);   // zero a zero antes de decidir se pode somar
+
+   if(MotivoPausa() == "" && atr > 0)
    {
       double maxima, minima;
       double c = FechamentoAnterior();
       if(c > 0 && Canal(maxima, minima))
       {
-         if(c > maxima)      TentarEntrar(0, atr);
-         else if(c < minima) TentarEntrar(1, atr);
+         int lado = (c > maxima) ? 0 : ((c < minima) ? 1 : -1);
+         if(lado >= 0)
+         {
+            int camada = CamadaPermitida(lado == 0 ? 1 : -1);
+            if(camada > 0) TentarEntrar(lado, atr, camada);
+         }
       }
    }
    if(InpPainel) AtualizarPainel();
 }
 
-// Registra saídas feitas pelo servidor (alvo, stop, stop-out)
+// Registra saídas feitas pelo servidor (alvo, stop, stop-out) e apaga a distância guardada da posição
 void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest &request, const MqlTradeResult &result)
 {
    if(trans.type != TRADE_TRANSACTION_DEAL_ADD || trans.deal == 0) return;
    if(!HistoryDealSelect(trans.deal)) return;
    if(HistoryDealGetInteger(trans.deal, DEAL_MAGIC) != (long)InpMagic) return;
+   if(HistoryDealGetString(trans.deal, DEAL_SYMBOL) != _Symbol) return;
    if(HistoryDealGetInteger(trans.deal, DEAL_ENTRY) != DEAL_ENTRY_OUT) return;
+   long posId = HistoryDealGetInteger(trans.deal, DEAL_POSITION_ID);
    long motivo = HistoryDealGetInteger(trans.deal, DEAL_REASON);
-   if(motivo != DEAL_REASON_TP && motivo != DEAL_REASON_SL && motivo != DEAL_REASON_SO) return;
-   int lado = (HistoryDealGetInteger(trans.deal, DEAL_TYPE) == DEAL_TYPE_SELL) ? 0 : 1;
-   string txt = (motivo == DEAL_REASON_TP) ? "alvo" : (motivo == DEAL_REASON_SL ? "stop" : "STOP-OUT da corretora");
-   Registrar("fechou", lado, HistoryDealGetDouble(trans.deal, DEAL_VOLUME), HistoryDealGetDouble(trans.deal, DEAL_PRICE),
-             txt + "; resultado " + DoubleToString(HistoryDealGetDouble(trans.deal, DEAL_PROFIT), 2));
+   if(motivo == DEAL_REASON_TP || motivo == DEAL_REASON_SL || motivo == DEAL_REASON_SO)
+   {
+      int lado = (HistoryDealGetInteger(trans.deal, DEAL_TYPE) == DEAL_TYPE_SELL) ? 0 : 1;
+      string txt = (motivo == DEAL_REASON_TP) ? "alvo" : (motivo == DEAL_REASON_SL ? "stop" : "STOP-OUT da corretora");
+      Registrar("fechou", lado, HistoryDealGetDouble(trans.deal, DEAL_VOLUME), HistoryDealGetDouble(trans.deal, DEAL_PRICE),
+                txt + InfoNegocio(trans.deal));
+   }
+   GlobalVariableDel(NomeGV(ChaveRisco(posId)));
 }
 
 //+------------------------------------------------------------------+
 //| Painel e botões                                                  |
 //+------------------------------------------------------------------+
-#define LINHAS 6
-#define LARGURA 470
+#define LINHAS 8
+#define LARGURA 560
 
 void Rotulo(string nome, int x, int y, string texto, color cor)
 {
@@ -672,45 +919,73 @@ void AtualizarPainel()
    ultimo = GetTickCount();
 
    int x = InpPainelX + 8, y = InpPainelY + 6;
+   string moeda = AccountInfoString(ACCOUNT_CURRENCY);
    string motivo = MotivoPausa();
    Rotulo(PFX + "l0", x, y, "BlueDragon " + VERSAO + "  |  " + NomeTempo() + " canal " + (string)InpCanal +
+          "  |  até " + (string)maxPos + (maxPos > 1 ? " posições" : " posição") +
           "  |  " + (motivo == "" ? "OPERANDO" : "PAUSADO (" + motivo + ")"), motivo == "" ? clrDeepSkyBlue : clrOrange);
 
-   string pos = "Posição: nenhuma";
-   ulong tk = MinhaPosicaoAberta();
-   if(tk > 0)
+   // Posições: resumo, a mais nova em detalhe e quanto os stops perdem ou travam
+   ulong tks[];
+   int n = MinhasPosicoes(tks);
+   double vpp = ValorPorPreco();
+   double lotes = 0.0, aberto = 0.0, noStop = 0.0;
+   int dir = 0, noZeroN = 0;
+   for(int i = 0; i < n; i++)
    {
-      int    dir = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1;
+      if(!PositionSelectByTicket(tks[i])) continue;
+      dir = DirSelecionada();
+      double vol = PositionGetDouble(POSITION_VOLUME);
+      double e = PositionGetDouble(POSITION_PRICE_OPEN), sl = PositionGetDouble(POSITION_SL);
+      lotes  += vol;
+      aberto += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+      if(sl > 0 && vpp > 0) noStop += (sl - e) * dir * vol * vpp + PositionGetDouble(POSITION_SWAP);
+      if(NoZeroSelecionada()) noZeroN++;
+   }
+   string resumo = "Posições: nenhuma";
+   if(n > 0)
+      resumo = StringFormat("Posições: %d %s, %.2f lote no total, %d no zero a zero  |  resultado aberto %+.2f %s",
+                            n, dir == 1 ? "COMPRA" : "VENDA", lotes, noZeroN, aberto, moeda);
+   Rotulo(PFX + "l1", x, y + 16, resumo, n > 0 ? clrWhite : clrSilver);
+
+   string det = " ";
+   if(n > 0 && PositionSelectByTicket(tks[n - 1]))
+   {
+      int    d   = DirSelecionada();
       double e   = PositionGetDouble(POSITION_PRICE_OPEN);
       double sl  = PositionGetDouble(POSITION_SL);
       double tp  = PositionGetDouble(POSITION_TP);
-      double r   = GVGet("risco", MathAbs(e - sl));
-      double atual = (dir == 1) ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-      double emR = (r > 0) ? (atual - e) * dir / r : 0.0;
-      bool noZero = (sl > 0) && ((dir == 1 && sl >= e) || (dir == -1 && sl <= e));
-      pos = StringFormat("%s %.2f lote  entrada %s  stop %s  alvo %s  agora %+.2fR%s",
-                         dir == 1 ? "COMPRA" : "VENDA", PositionGetDouble(POSITION_VOLUME),
-                         DoubleToString(e, _Digits), DoubleToString(sl, _Digits), DoubleToString(tp, _Digits),
-                         emR, noZero ? "  (no zero)" : "");
+      double r   = RiscoSelecionada();
+      double atual = (d == 1) ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+      double emR = (r > 0) ? (atual - e) * d / r : 0.0;
+      det = StringFormat("Mais nova: %.2f lote  entrada %s  stop %s  alvo %s  agora %+.2fR%s",
+                         PositionGetDouble(POSITION_VOLUME), DoubleToString(e, _Digits), DoubleToString(sl, _Digits),
+                         DoubleToString(tp, _Digits), emR, NoZeroSelecionada() ? "  (no zero)" : "");
    }
-   Rotulo(PFX + "l1", x, y + 16, pos, clrWhite);
+   Rotulo(PFX + "l2", x, y + 32, det, clrWhite);
 
    double maxima, minima;
    string canal = "Canal: carregando";
    if(Canal(maxima, minima))
       canal = "Compra se fechar acima de " + DoubleToString(maxima, _Digits) +
               "  |  Venda se fechar abaixo de " + DoubleToString(minima, _Digits);
-   Rotulo(PFX + "l2", x, y + 32, canal, clrSilver);
+   Rotulo(PFX + "l3", x, y + 48, canal, clrSilver);
 
-   double saldoIni;
+   double saldoIni, saldoSem;
    double resDia = ResultadoDia(saldoIni);
+   double resSem = ResultadoDesde(InicioDaSemana(TimeCurrent()), saldoSem);
    double saldo = AccountInfoDouble(ACCOUNT_BALANCE), eq = AccountInfoDouble(ACCOUNT_EQUITY);
    double margem = AccountInfoDouble(ACCOUNT_MARGIN);
-   Rotulo(PFX + "l3", x, y + 48, StringFormat("Hoje: %+.2f %s  |  Risco por operação: %.1f%%  |  Nível de margem: %s",
-                                              resDia, AccountInfoString(ACCOUNT_CURRENCY), (saldo > 0 ? RiscoEmDinheiro() / saldo * 100.0 : InpRiscoPct),
+   Rotulo(PFX + "l4", x, y + 64, StringFormat("Hoje: %+.2f %s  |  Semana: %+.2f %s  |  Nível de margem: %s",
+                                              resDia, moeda, resSem, moeda,
                                               margem > 0 ? DoubleToString(eq / margem * 100.0, 0) + "%" : "-"),
           resDia >= 0 ? clrWhite : clrTomato);
-   Rotulo(PFX + "l4", x, y + 64, StringFormat("Saldo %.2f  Patrimônio %.2f  Spread %d pts  ATR %s",
+   double rd = RiscoEmDinheiro();
+   string stops = (n == 0) ? "" : (noStop >= 0 ? StringFormat("  |  Se todos os stops baterem: trava %+.2f", noStop)
+                                              : StringFormat("  |  Se todos os stops baterem: %+.2f", noStop));
+   Rotulo(PFX + "l5", x, y + 80, StringFormat("Risco por operação: %.2f%% = %.2f %s", saldo > 0 ? rd / saldo * 100.0 : InpRiscoPct, rd, moeda) + stops,
+          noStop < 0 ? clrKhaki : clrSilver);
+   Rotulo(PFX + "l6", x, y + 96, StringFormat("Saldo %.2f  Patrimônio %.2f  Spread %d pts  ATR %s",
                                               saldo, eq, (int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD),
                                               DoubleToString(Buffer(hATR, 1), _Digits)), clrSilver);
    string noticia = "Notícias: filtro desligado";
@@ -721,13 +996,13 @@ void AtualizarPainel()
                                          " " + StringSubstr(proxNoticiaNome, 0, 40);
       else noticia = "Notícias: nenhuma forte do USD nas próximas 48h";
    }
-   Rotulo(PFX + "l5", x, y + 80, noticia, clrSilver);
+   Rotulo(PFX + "l7", x, y + 112, noticia, clrSilver);
 
    int by = y + 16 * LINHAS + 4;
-   bool pausado = pausaManual || pausaDiaAte > TimeCurrent();
-   Botao(PFX + "bPausa", x,       by, 140, pausado ? "Retomar" : "Pausar entradas", pausado ? C'0,120,60' : C'150,110,0');
-   Botao(PFX + "bZero",  x + 148, by, 140, "Stop no zero a zero", C'40,70,140');
-   Botao(PFX + "bFecha", x + 296, by, 158, "Fechar posição", C'170,40,40');
+   bool pausado = pausaManual || pausaDiaAte > TimeCurrent() || pausaSemanaAte > TimeCurrent();
+   Botao(PFX + "bPausa", x,       by, 170, pausado ? "Retomar" : "Pausar entradas", pausado ? C'0,120,60' : C'150,110,0');
+   Botao(PFX + "bZero",  x + 178, by, 170, "Stops no zero a zero", C'40,70,140');
+   Botao(PFX + "bFecha", x + 356, by, 180, "Fechar todas", C'170,40,40');
    ChartRedraw();
 }
 
@@ -742,33 +1017,37 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
    ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
    if(sparam == PFX + "bPausa")
    {
-      if(pausaManual || pausaDiaAte > TimeCurrent())
+      if(pausaManual || pausaDiaAte > TimeCurrent() || pausaSemanaAte > TimeCurrent())
       {
-         pausaManual = false; pausaDiaAte = 0;
+         pausaManual = false; pausaDiaAte = 0; pausaSemanaAte = 0;
          Registrar("retomou", -1, 0, 0, "botão");
       }
       else
       {
          pausaManual = true;
-         Registrar("pausou", -1, 0, 0, "botão: não abre novas entradas; a posição aberta segue com stop e alvo");
+         Registrar("pausou", -1, 0, 0, "botão: não abre novas entradas; as posições abertas seguem com stop e alvo");
       }
       GVSet("pausa", pausaManual ? 1 : 0);
       GVSet("pausaDiaAte", (double)pausaDiaAte);
+      GVSet("pausaSemanaAte", (double)pausaSemanaAte);
    }
    else if(sparam == PFX + "bZero")
    {
-      ulong tk = MinhaPosicaoAberta();
-      if(tk > 0)
+      ulong tks[];
+      int n = MinhasPosicoes(tks);
+      for(int i = 0; i < n; i++)
       {
-         int dir = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? 1 : -1;
+         if(!PositionSelectByTicket(tks[i])) continue;
+         if(NoZeroSelecionada()) continue;
+         int dir = DirSelecionada();
          double e = PositionGetDouble(POSITION_PRICE_OPEN);
          // só funciona se o preço já estiver além da entrada + folga
-         MudarStop(tk, e + dir * InpFolgaPontos * _Point, "botão zero a zero");
+         MudarStop(tks[i], e + dir * InpFolgaPontos * _Point, "botão zero a zero");
       }
    }
    else if(sparam == PFX + "bFecha")
    {
-      FecharTudo("botão Fechar posição");
+      FecharTudo("botão Fechar todas");
    }
    AtualizarPainel();
 }

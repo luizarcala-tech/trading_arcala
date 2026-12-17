@@ -1,12 +1,13 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **1.0** (em teste; evolução da 0.10, não da 0.12). A melhor versão testada no MT5 até agora é a 0.10.
+Versão atual: **1.1** (17/12/2026, em teste; evolução da 1.0). A melhor versão testada no MT5 até agora é a 1.0 (= 0.10: 496 operações, +53%, PF 1,17, queda 22,3% em 2017-2026).
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
 
 | Versão | Data | O que mudou |
 |---|---|---|
+| 1.1 | 17/12/2026 | Piramidar: até `InpMaxPosicoes` (3) posições no mesmo sentido; a nova só abre quando todas as abertas já estão no zero a zero, então só uma corre risco. `InpJuntarStops` (ligado): ao somar, o stop das antigas sobe até o stop da nova. Opções desligadas: zero a zero cobre o swap (`InpZeroCobreSwap`), saída por tempo (`InpDiasMax`), fechar na virada quem corre risco (`InpFecharVirada`), perda semanal (`InpPerdaSemanalPct`). Painel com várias posições, risco em dinheiro e quanto os stops perdem ou travam. CSV com `pos <número>` e resultado/swap/comissão em toda saída. Com 1 posição e as opções desligadas = 1.0. Não compilada ainda. Pesquisa em `tools/motor_bd11.py`, `tools/pesquisa_bluedragon_11.py` e `_11b.py` |
 | 1.0 | 16/12/2026 | Lote A, partindo do código da 0.10 (as regras de entrada e saída são idênticas): tamanho da operação por risco %, alvo em US$ ou alvo em % (`InpModoTamanho`); perda do dia sobre o patrimônio do início do dia (`InpPerdaDiaPatrimonio`, desligada); sinal no tempo do gráfico (`InpTempo` = Atual, padrão H4 fixo) com trava `InpTempoMinimo` (H1); aviso na tela quando o lote fica abaixo do mínimo da corretora (`InpAvisoLote`). Não leva stop móvel, filtro EMA nem meta do dia. Não compilada ainda. Teste: `BlueDragon_v1.00_Teste.set` deve repetir a 0.10 |
 | 0.12 | 16/12/2026 | O sinal, o ATR e a EMA seguem o tempo do gráfico (`InpTempo` = Atual), como no RedDragon. Trava `InpTempoMinimo` (padrão H1): abaixo dela o robô não abre, porque em M5 a simulação zerou a conta e em M15/M30 a queda passou de 30%. Preset novo `H4Fixo` (sinal sempre no H4). Pesquisa em `tools/pesquisa_bluedragon_012.py` |
 | 0.11 | 16/12/2026 | Tamanho da operação por risco %, por alvo em US$ ou por alvo em % (`InpModoTamanho`); meta do dia em % ou US$ (fecha e pausa até o dia seguinte; desligada por padrão porque piorou os testes); perda e meta do dia medidas sobre o patrimônio do início do dia; filtro EMA200 do H4 ligado; stop móvel de 4 ATR depois do zero a zero ligado; zero a zero cobre o swap já pago; botão Retomar libera a meta/perda do dia; painel mais largo. Presets `Padrao`, `AlvoUSD`, `MetaDia`, `Conservador`, `Classico010`. Pesquisa em `tools/pesquisa_bluedragon_011.py` |
@@ -14,9 +15,9 @@ Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downlo
 
 ## Como usar (resumo)
 
-1. Copie `BlueDragon_v1.00.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
-2. Tire a versão anterior do gráfico antes de ligar a 1.0 (as duas usam o mesmo número mágico).
-3. Para usar um preset: na aba Entradas (ou Parâmetros do Testador), clique em "Carregar" e escolha o `BlueDragon_v1.00_*.set`.
+1. Copie `BlueDragon_v1.10.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).
+2. Tire a versão anterior do gráfico antes de ligar a 1.1 (todas usam o mesmo número mágico). A 1.1 continua cuidando de uma posição aberta pela 1.0.
+3. Para usar um preset: na aba Entradas (ou Parâmetros do Testador), clique em "Carregar" e escolha o `BlueDragon_v1.10_*.set`.
 4. Testador: XAUUSD, tempo **H4** (o tempo escolhido no Testador vira o tempo do sinal), "Cada tick baseado em ticks reais" (ou "OHLC em M1"), depósito 50000 USD, alavancagem 1:200, lucro em pips desmarcado, de 01/01/2019 a 15/12/2026.
 5. Só depois de passar no Testador: 3 meses em demo antes de dinheiro real.
 
@@ -81,7 +82,46 @@ Como leio: só vale combinação que melhora as duas metades (2017-2021 e 2022-2
 
 O MT5 do dono travou na otimização, então a grade foi rodada na simulação (`tools/pesquisa_bluedragon_grade10.py`: 320 combinações de canal 10-60, stop 1,5-3 ATR, alvo 2-5x e zero a zero 0-2x; 2011-14 contra 2015-18, 4 fusos, com swap). Base (20/2/3/1): +0,063R e +0,080R. Padrões: canal maior e stop menor ajudam (stop 1,5 a melhor média, 2,5 e 3 pioram, o que concorda com o Teste2a_Stop25 do MT5); zero a zero em 1x é o melhor valor médio; alvo 4x ou 5x só ajuda com canal 60. Só 101 das 320 combinações foram positivas nas duas metades. Candidatos para teste no MT5 (um por vez, 2017-2026, US$500 mil, H4): `Cand1` canal 60/stop 1,5/alvo 4/zero 1 (+0,153R e +0,152R, 247 operações), `Cand2` canal 40 (+0,147R e +0,089R), `Cand3` canal 60 com stop 2 (+0,096R e +0,101R). Aviso: escolha feita em grade, então os números têm viés; o MT5 decide.
 
-## Roteiro da 1.1 (lotes B e C; dono pediu em 16/12/2026)
+## Parâmetros novos da 1.1
+
+| Parâmetro | Padrão | O que faz |
+|---|---|---|
+| `InpMaxPosicoes` | 3 | Máximo de posições ao mesmo tempo. Uma nova só abre com um sinal novo no mesmo sentido e com todas as abertas já no zero a zero. 1 = como a 1.0. Em conta netting o robô usa 1 |
+| `InpJuntarStops` | sim | Quando soma uma posição, sobe (compra) ou desce (venda) o stop das antigas até o stop da nova |
+| `InpZeroCobreSwap` | não | O stop do zero a zero fica acima da entrada o bastante para cobrir o swap já pago, e anda a cada vela conforme o swap cresce |
+| `InpDiasMax` | 0 | Fecha a posição depois de X dias corridos (0 = desliga) |
+| `InpFecharVirada` | não | Na virada do dia do servidor, fecha as posições que ainda não chegaram ao zero a zero |
+| `InpPerdaSemanalPct` | 0 | Perda da semana (fechado + aberto, sobre o saldo de segunda 00:00) que fecha tudo e pausa até a segunda seguinte |
+
+## Pesquisa da 1.1 (17/12/2026)
+
+1. **Swap do Testador**, medido no relatório da 1.0: compra -US$74,8 por lote por noite, venda +US$26,4, triplo na virada de quarta para quinta, fim de semana cobrado uma vez. O Testador usa o swap de hoje para 2017-2026 inteiro; com o ouro a US$1.200-1.800 (2017-2021) o stop era curto e esse swap pesava muito mais em R do que pesou de verdade. Parte do resultado fraco de 2017-2021 vem disso.
+2. **Motor novo** (`tools/motor_bd11.py`): hora do servidor com horário de verão (Nova York + 7 h), spread pelo preço, swap como o Testador. Calibrado: em 2026, 46 de 46 operações da 1.0 iguais às do Testador (R a 0,001); em 2017-18 (Dukascopy contra Pepperstone) 49 de 70 iguais.
+3. **Ideias testadas** (`tools/pesquisa_bluedragon_11.py` e `_11b.py`; 2011-14 | 2015-18 | 2026, risco 1%, swap proporcional ao preço, que é o mais perto da vida real):
+
+| Regra | R por operação | 2011-18 | Queda | 2026 |
+|---|---|---|---|---|
+| 1.0 | +0,12 / +0,10 | +42% | 18% | +13% |
+| Piramidar 2 | +0,15 / +0,16 | +101% | 21% | +21% |
+| Piramidar 3 | +0,15 / +0,16 | +106% | 22% | +21% |
+| **Piramidar 3 + juntar stops (1.1)** | **+0,16 / +0,27** | **+196%** | **24%** | **+24%** |
+| Piramidar 3 + juntar + cobre swap | +0,16 / +0,28 | +202% | 24% | +24% |
+| Piramidar 3 + juntar + 10 dias | +0,20 / +0,23 | +200% | 19% | +30% |
+| Piramidar 3 + juntar + virada | +0,09 / +0,05 | +72% | 9% | +13% |
+| Cobre swap sozinho (contínuo) | +0,13 / +0,11 | +48% | 18% | +11% |
+
+Robustez: com as velas H4 deslocadas 1 hora para cada lado (outro fuso de corretora), piramidar 3 + juntar ganhou da 1.0 no total nos 6 cenários (3 fusos × swap proporcional/Testador) e na relação lucro/queda; por operação, perdeu da 1.0 só em 2011-14 com o fuso +1 h. Piramidar 4 = piramidar 3. Ano a ano, a 1.1 aumenta os anos bons (2013: +41% contra +11%) e piora um pouco os ruins (2012: -15% contra -6%; 2014: -8% contra +3%). Com o mesmo risco, a queda sobe ~6 pontos; com risco 0,75% a queda fica como a da 1.0 (18%) e o lucro continua bem maior (+131% contra +42% em 2011-18). Saída por tempo de 7 a 12 dias reduz a queda em todos os fusos, mas piora 2015-18; fica como opção (Teste 3). Cobre swap teve efeito misto; fica como opção (Teste 5).
+Viés: as ideias foram vistas nos três períodos ao mesmo tempo, e 2019-2025 não tem dados fora do MT5. O Testador decide.
+
+## Testes da 1.1 no MT5 (um preset por vez)
+
+XAUUSD, **H4**, 01/01/2017 a 15/12/2026, depósito US$500 mil, mesmo modelo de ticks do teste da 1.0, Forward Não. Ordem:
+1. `BlueDragon_v1.10_Teste1_Recomendado.set` (principal). Aprovar se PF >= 1,2 e melhor que a 1.0 nas duas metades (2017-21: 1.0 +0,087R, PF 1,11; 2022-26: 1.0 +0,115R, PF 1,21).
+2. `BlueDragon_v1.10_Teste0_Igual10.set`: tem que repetir a 1.0 (496 operações, +266 mil, PF 1,17). Confere o código novo.
+3. Opcionais: `Teste2_SemJuntar`, `Teste3_Tempo10`, `Teste4_Virada`, `Teste5_CobreSwap`.
+Conta demo: `BlueDragon_v1.10_Demo.set` (regras do Teste 1, CSV ligado). Precisa de conta hedge.
+
+## Roteiro da 1.1 (lotes B e C; dono pediu em 16/12/2026) — entregue na 1.1 em 17/12/2026: itens 1, 4 e 5 viraram opções; o item 2 ficou coberto pelo item 1; o item 3 foi reprovado (Cand1 no MT5) e saiu
 
 Cada item entra desligado, é ligado um por vez, e só fica o que melhorar 2017-2021 e 2022-2026 (PF >= 1,2, queda < 20%).
 1. Zero a zero cobrindo o swap já pago (na 0.12 levou a saída de -0,08R para +0,01R).

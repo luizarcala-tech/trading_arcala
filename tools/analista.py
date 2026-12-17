@@ -92,31 +92,61 @@ def ler_csv(path):
     return out
 
 
+def _pos(det):
+    m = re.search(r'\bpos\s+(\d+)', det, re.I)
+    return m.group(1) if m else None
+
+
+def _val(det, nome):
+    m = re.search(nome + r'\s+(-?[\d.]+)', det, re.I)
+    return float(m.group(1)) if m else float('nan')
+
+
 def montar_ops(R):
-    ops, cur = [], None
+    """Junta entrada, stops e saída de cada operação. Da 1.1 em diante o robô pode ter várias posições abertas:
+    cada linha traz 'pos <número>' e a saída traz resultado, swap e comissão. Registros antigos (1.0): uma por vez."""
+    ops, abertas, por_pos = [], [], {}
     for i, r in enumerate(R):
+        pid = _pos(r['det'])
         if r['ev'] == 'entrada':
             m = re.search(r'stop\s+([\d.]+)\s+alvo\s+([\d.]+)\s+risco\s+([\d.]+)', r['det'], re.I)
+            cm = re.search(r'camada\s+(\d+)', r['det'], re.I)
             cur = dict(t=r['t'], d=-1 if r['lado'] == 'venda' else 1, lote=r['lote'], e=r['preco'], saldo=r['saldo'],
                        sl=float(m.group(1)) if m else float('nan'), tp=float(m.group(2)) if m else float('nan'),
-                       risco=float(m.group(3)) if m else float('nan'), stops=[], t1=None)
-            ops.append(cur)
-        elif r['ev'] == 'stop' and cur and not cur['t1']:
-            cur['stops'].append(r)
-        elif r['ev'] == 'fechou' and cur and not cur['t1']:
+                       risco=float(m.group(3)) if m else float('nan'), stops=[], t1=None, pos=pid,
+                       camada=int(cm.group(1)) if cm else 1, com_in=_val(r['det'], 'comissao'))
+            ops.append(cur); abertas.append(cur)
+            if pid: por_pos[pid] = cur
+        elif r['ev'] in ('stop', 'fechou'):
+            if pid:
+                cur = por_pos.get(pid)
+                cur = cur if cur and not cur['t1'] else None
+            else:
+                cur = abertas[-1] if abertas else None
+            if not cur:
+                continue
+            if r['ev'] == 'stop':
+                cur['stops'].append(r)
+                continue
             cur['t1'], cur['x'] = r['t'], r['preco']
-            m = re.search(r'resultado\s+(-?[\d.]+)', r['det'], re.I)
-            cur['res'] = float(m.group(1)) if m else float('nan')
+            cur['res'] = _val(r['det'], 'resultado')
+            cur['swap'] = _val(r['det'], 'swap')
+            cur['com_out'] = _val(r['det'], 'comissao')
             cur['motivo'] = r['det'].split(';')[0].strip()
             # saldo depois da saída: o da próxima linha com saldo (a da própria saída pode vir antes do lançamento)
             depois = next((x['saldo'] for x in R[i + 1:] if x['saldo'] > 0), r['saldo'])
             cur['saldo_depois'] = depois
-            cur = None
+            abertas.remove(cur)
     for o in ops:
         o['risco_usd'] = o['lote'] * o['risco'] * REGRA['contrato'] if math.isfinite(o['risco']) else float('nan')
         if o['t1']:
             o['R_preco'] = (o['x'] - o['e']) * o['d'] / o['risco'] if o['risco'] else float('nan')
-            liq = o['saldo_depois'] - o['saldo']
+            if math.isfinite(o['res']) and math.isfinite(o.get('swap', float('nan'))):
+                # 1.1: líquido da própria posição (com várias abertas, o saldo muda por causa das outras)
+                liq = o['res'] + o['swap'] + (o['com_out'] if math.isfinite(o['com_out']) else 0) + \
+                    (o['com_in'] if math.isfinite(o['com_in']) else 0)
+            else:
+                liq = o['saldo_depois'] - o['saldo']
             o['liq'] = liq
             o['R'] = liq / o['risco_usd'] if o['risco_usd'] else float('nan')
             o['custo_R'] = (liq - o['res']) / o['risco_usd'] if math.isfinite(o['res']) and o['risco_usd'] else float('nan')

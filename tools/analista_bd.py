@@ -337,6 +337,7 @@ def relatorio(R, ops, B, ref, fim):
                   queda=dd, pior_dia=pior_dia, alertas=alertas, sugestoes=[s[0] for s in sug],
                   R_medio=cmp_.get('R'), percentil=cmp_.get('pct'))
     txt = re.sub(r'(?<=\d)\.(?=\d)', ',', '\n'.join(L) + '\n')  # números no formato brasileiro
+    txt = txt.replace('Blue Dragon 1,0', 'Blue Dragon 1.0')
     return txt, resumo
 
 

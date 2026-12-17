@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v1.10)                                          |
+//| BlueDragon.mq5  (v1.11)                                          |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
@@ -12,27 +12,33 @@
 //|     na ordem. Alvo = InpAlvoRR x o stop (padrão 3 para 1).       |
 //|  4. Zero a zero: quando uma vela fecha InpZeroAZeroR vezes o     |
 //|     risco a favor, o stop vai para a entrada (+ folga de custo). |
-//|  5. NOVO NA 1.1 (piramidar): com uma posição já no zero a zero,  |
-//|     um sinal novo no MESMO sentido abre outra posição, até       |
-//|     InpMaxPosicoes. Só uma posição por vez corre risco; as       |
-//|     outras já têm o stop na entrada.                             |
-//|  6. NOVO NA 1.1 (juntar stops): ao somar posição, o stop das     |
-//|     antigas sobe até o stop da nova (trava lucro na tendência).  |
+//|  5. NOVO NA 1.11 (trava de lucro): quando uma vela fecha         |
+//|     InpTravaR (1,25) vezes o risco a favor, o stop sobe para a   |
+//|     entrada + InpTravaNivelR (0,5) vezes o risco.                |
+//|  6. Piramidar: com a posição já no zero a zero, um sinal novo no |
+//|     MESMO sentido abre mais uma, até InpMaxPosicoes (2). A nova  |
+//|     arrisca InpRiscoCamadaPct (50%) do risco da primeira. Só uma |
+//|     posição por vez corre risco; a outra já tem o stop na entrada|
 //|  7. Lote calculado para perder InpRiscoPct do saldo no stop.     |
 //|                                                                  |
-//| PESQUISA DA 1.1 (tools/motor_bd11.py, pesquisa_bluedragon_11b.py)|
-//|  Motor calibrado no MT5 do dono: em 2026, 46 de 46 operações     |
-//|  da 1.0 iguais às do Testador. Swap como o Testador cobra.       |
-//|  Ouro Dukascopy 2011-2018 + 2026, risco 1%, swap proporcional:   |
-//|   1.0 (1 posição):          +0,12R / +0,10R por operação nas     |
-//|                             metades 2011-14 / 2015-18, +42%,     |
-//|                             queda 18%; 2026 +13%.                |
-//|   1.1 (3 posições + juntar): +0,16R / +0,27R, +196%, queda 24%;  |
-//|                             2026 +24%, queda 8%.                 |
-//|  Melhor que a 1.0 no total com o fuso da corretora deslocado     |
-//|  1 hora para os dois lados. Não testado em 2019-2025: o Testador |
-//|  do MT5 é quem decide. Ainda não foi compilado num MT5 real.     |
+//| PESQUISA DA 1.11 (tools/pesquisa_bluedragon_111.py)              |
+//|  Ouro 2011-2026 completo: Dukascopy 2011-16, HistData 2017-25,   |
+//|  M5 e H4 do MT5 do dono (sinais pelas velas H4 da corretora).    |
+//|  Conferência com o Testador: 450 de 496 entradas da 1.0 iguais;  |
+//|  posições da 1.1 casadas com diferença de R ~0.                  |
+//|  Swap do Testador, risco 1%:                                     |
+//|   2017-2026: 1.0 +43%, queda 24%, PF 1,14 (no MT5: +53%, 22%)    |
+//|              1.11 +85%, queda 16%, PF 1,22                       |
+//|              1.1 antiga +54%, queda 37% (no MT5: +29%, 39%)      |
+//|   2011-2018: 1.0 +19% (queda 20%); 1.11 +55% (queda 22%)         |
+//|   2019-2026: 1.0 +46% (queda 21%); 1.11 +67% (queda 16%)         |
+//|  O Testador do MT5 é quem decide. Ainda não compilada.           |
 //+------------------------------------------------------------------+
+// VERSÃO 1.11 (17/12/2026, refeita da 1.1 com o histórico completo 2011-2026)
+//  - InpTravaR / InpTravaNivelR (padrão 1,25 / 0,5): segundo degrau do stop depois do zero a zero.
+//  - InpRiscoCamadaPct (padrão 50): a posição somada arrisca metade da primeira.
+//  - Padrões novos: InpMaxPosicoes 3 -> 2; InpJuntarStops ligado -> desligado (juntar perdeu 76R no Testador).
+//  - Com InpMaxPosicoes = 1, InpTravaR = 0 e InpJuntarStops desligado = 1.0 (preset Teste0_Igual10).
 // VERSÃO 1.1 (17/12/2026, a partir da 1.0; com InpMaxPosicoes = 1 e as opções novas desligadas = 1.0)
 //  - InpMaxPosicoes (padrão 3) e InpJuntarStops (padrão ligado): piramidar a favor da tendência.
 //  - InpZeroCobreSwap: o stop do zero a zero sobe para cobrir o swap já pago (desligado: efeito misto).
@@ -49,8 +55,8 @@
 //   - InpAvisoLote: avisa na tela quando o lote calculado fica abaixo do mínimo da corretora.
 //  NÃO levou da 0.11/0.12: stop móvel ligado, filtro EMA200, meta do dia (pioraram no Testador).
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.10"
-#property description "Blue Dragon 1.1: rompimento a favor da tendência com stop, alvo 3x, zero a zero e até 3 posições somadas a favor."
+#property version   "1.11"
+#property description "Blue Dragon 1.11: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro e até 2 posições a favor (a 2ª com meio risco)."
 
 #include <Trade\Trade.mqh>
 
@@ -78,12 +84,15 @@ input double InpStopATR           = 2.0;   // Stop = X vezes o ATR
 input double InpAlvoRR            = 3.0;   // Alvo = X vezes o stop (0 = sem alvo)
 input double InpZeroAZeroR        = 1.0;   // Leva o stop para a entrada quando andar X vezes o risco a favor (0 = desliga)
 input int    InpFolgaPontos       = 30;    // Folga do zero a zero acima/abaixo da entrada, em pontos (cobre custo)
+input double InpTravaR            = 1.25;  // Trava de lucro: quando a vela fechar X vezes o risco a favor... (0 = desliga, como a 1.0)
+input double InpTravaNivelR       = 0.5;   // ... o stop sobe para a entrada + X vezes o risco
 input double InpTrailATR          = 0.0;   // Depois do zero a zero, stop acompanha a X ATR do fechamento (0 = desliga)
 input double InpLoteMaxOrdem      = 5.0;   // Lote máximo por ordem (trava)
 
 input group "Piramidar (1.1)"
-input int    InpMaxPosicoes       = 3;     // Máximo de posições ao mesmo tempo (1 = como a 1.0)
-input bool   InpJuntarStops       = true;  // Ao somar posição, sobe o stop das antigas até o stop da nova
+input int    InpMaxPosicoes       = 2;     // Máximo de posições ao mesmo tempo (1 = como a 1.0)
+input double InpRiscoCamadaPct    = 50.0;  // Risco da posição somada, em % do risco da primeira (100 = igual)
+input bool   InpJuntarStops       = false; // Ao somar posição, sobe o stop das antigas até o stop da nova (reprovado no Testador)
 
 input group "Saídas extras (1.1, desligadas = como a 1.0)"
 input bool   InpZeroCobreSwap     = false; // Zero a zero cobre o swap já pago (o stop anda a cada vela conforme o swap)
@@ -113,7 +122,7 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "1.1"
+#define VERSAO "1.11"
 
 CTrade   trade;
 int      hATR = INVALID_HANDLE;
@@ -167,7 +176,9 @@ int OnInit()
    if(InpCanal < 2 || InpATRPeriodo < 2 || InpRiscoPct <= 0 || InpRiscoPct > 5 || InpStopATR <= 0 ||
       InpAlvoRR < 0 || InpZeroAZeroR < 0 || InpTrailATR < 0 || InpTentativas < 1 || InpTentativas > 10 ||
       InpHoraInicio < 0 || InpHoraFim > 24 || InpHoraInicio >= InpHoraFim ||
-      InpMaxPosicoes < 1 || InpMaxPosicoes > 5 || InpDiasMax < 0 || InpPerdaSemanalPct < 0)
+      InpMaxPosicoes < 1 || InpMaxPosicoes > 5 || InpDiasMax < 0 || InpPerdaSemanalPct < 0 ||
+      InpRiscoCamadaPct <= 0 || InpRiscoCamadaPct > 100 || InpTravaR < 0 || InpTravaNivelR < 0 ||
+      (InpTravaR > 0 && InpTravaNivelR >= InpTravaR))
    {
       Print("BlueDragon: parâmetros inválidos.");
       return(INIT_PARAMETERS_INCORRECT);
@@ -613,7 +624,8 @@ void TentarEntrar(int lado, double atr, int camada)
       Registrar("bloqueada", lado, 0, 0, "o alvo escolhido pede risco acima de 5% do saldo no stop");
       return;
    }
-   double lote = AjustarLote(LotePeloRisco(dist));
+   double fator = (camada > 1) ? InpRiscoCamadaPct / 100.0 : 1.0;   // posição somada arrisca menos
+   double lote = AjustarLote(LotePeloRisco(dist) * fator);
    double maxV = MathMin(SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX), InpLoteMaxOrdem);
    if(lote > maxV) lote = AjustarLote(maxV);
    if(lote < SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN))
@@ -649,7 +661,7 @@ void TentarEntrar(int lado, double atr, int camada)
       GVSet(ChaveRisco(posId), dist);   // distância original do stop, usada no zero a zero
       Registrar("entrada", lado, lote, trade.ResultPrice(),
                 StringFormat("stop %s alvo %s risco %.2f", DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), dist) +
-                "; camada " + (string)camada + "/" + (string)maxPos + "; comissao " + DoubleToString(comissao, 2) +
+                "; camada " + (string)camada + "/" + (string)maxPos + (camada > 1 ? StringFormat(" risco %.0f%%", InpRiscoCamadaPct) : "") + "; comissao " + DoubleToString(comissao, 2) +
                 "; pos " + (string)posId);
       if(camada > 1 && InpJuntarStops) JuntarStops(lado == 0 ? 1 : -1, NormalizeDouble(sl, _Digits), posId);
    }
@@ -720,6 +732,13 @@ void GerirPosicao(ulong tk, double atr)
    {
       double novo = NormalizeDouble(e + dir * folga, _Digits);
       if((novo - sl) * dir > _Point) MudarStop(tk, novo, "zero a zero cobre swap");
+   }
+   // Trava de lucro (1.11): segundo degrau depois do zero a zero
+   if(InpTravaR > 0 && noZero && risco > 0 && (c - e) * dir >= InpTravaR * risco)
+   {
+      double novo = NormalizeDouble(e + dir * InpTravaNivelR * risco, _Digits);
+      if(PositionSelectByTicket(tk)) sl = PositionGetDouble(POSITION_SL);
+      if((novo - sl) * dir > _Point) MudarStop(tk, novo, "trava de lucro");
    }
    if(InpTrailATR > 0 && noZero && atr > 0)
    {
@@ -983,7 +1002,8 @@ void AtualizarPainel()
    double rd = RiscoEmDinheiro();
    string stops = (n == 0) ? "" : (noStop >= 0 ? StringFormat("  |  Se todos os stops baterem: trava %+.2f", noStop)
                                               : StringFormat("  |  Se todos os stops baterem: %+.2f", noStop));
-   Rotulo(PFX + "l5", x, y + 80, StringFormat("Risco por operação: %.2f%% = %.2f %s", saldo > 0 ? rd / saldo * 100.0 : InpRiscoPct, rd, moeda) + stops,
+   string rcam = (maxPos > 1 && InpRiscoCamadaPct < 100) ? StringFormat(" (somada: %.0f%%)", InpRiscoCamadaPct) : "";
+   Rotulo(PFX + "l5", x, y + 80, StringFormat("Risco por operação: %.2f%% = %.2f %s", saldo > 0 ? rd / saldo * 100.0 : InpRiscoPct, rd, moeda) + rcam + stops,
           noStop < 0 ? clrKhaki : clrSilver);
    Rotulo(PFX + "l6", x, y + 96, StringFormat("Saldo %.2f  Patrimônio %.2f  Spread %d pts  ATR %s",
                                               saldo, eq, (int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD),

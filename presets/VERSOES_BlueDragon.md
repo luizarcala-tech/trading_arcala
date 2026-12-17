@@ -1,12 +1,13 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **1.1** (17/12/2026; o padrão com 3 posições e juntar stops foi REPROVADO no Testador, ver abaixo). A melhor versão testada no MT5 até agora é a 1.0 (= 0.10: 496 operações, +53%, PF 1,17, queda 22,3% em 2017-2026).
+Versão atual: **1.11** (17/12/2026; a 1.1 refeita com o histórico completo 2011-2026, ainda não compilada nem testada no MT5). A melhor versão testada no MT5 até agora é a 1.0 (= 0.10: 496 operações, +53%, PF 1,17, queda 22,3% em 2017-2026). A 1.1 com 3 posições e juntar stops foi REPROVADA no Testador.
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
 
 | Versão | Data | O que mudou |
 |---|---|---|
+| 1.11 | 17/12/2026 | A 1.1 refeita com o histórico completo (2011-2026, sinais pelas velas H4 da corretora). Trava de lucro: quando uma vela fecha 1,25 vez o risco a favor, o stop sobe para a entrada + 0,5 vez o risco (`InpTravaR`, `InpTravaNivelR`). Risco da posição somada em % da primeira (`InpRiscoCamadaPct`, padrão 50). Padrões novos: `InpMaxPosicoes` 3 → 2 e `InpJuntarStops` ligado → desligado. Com 1 posição, trava 0 e juntar desligado = 1.0. Presets da 1.1 em `presets/v1.10_arquivo/`. Não compilada ainda. Pesquisa em `tools/pesquisa_bluedragon_111.py` |
 | 1.1 | 17/12/2026 | Piramidar: até `InpMaxPosicoes` (3) posições no mesmo sentido; a nova só abre quando todas as abertas já estão no zero a zero, então só uma corre risco. `InpJuntarStops` (ligado): ao somar, o stop das antigas sobe até o stop da nova. Opções desligadas: zero a zero cobre o swap (`InpZeroCobreSwap`), saída por tempo (`InpDiasMax`), fechar na virada quem corre risco (`InpFecharVirada`), perda semanal (`InpPerdaSemanalPct`). Painel com várias posições, risco em dinheiro e quanto os stops perdem ou travam. CSV com `pos <número>` e resultado/swap/comissão em toda saída. Com 1 posição e as opções desligadas = 1.0. Compilou e rodou no MT5 do dono; o padrão foi reprovado (PF 1,06, queda 39%). Pesquisa em `tools/motor_bd11.py`, `tools/pesquisa_bluedragon_11.py` e `_11b.py` |
 | 1.0 | 16/12/2026 | Lote A, partindo do código da 0.10 (as regras de entrada e saída são idênticas): tamanho da operação por risco %, alvo em US$ ou alvo em % (`InpModoTamanho`); perda do dia sobre o patrimônio do início do dia (`InpPerdaDiaPatrimonio`, desligada); sinal no tempo do gráfico (`InpTempo` = Atual, padrão H4 fixo) com trava `InpTempoMinimo` (H1); aviso na tela quando o lote fica abaixo do mínimo da corretora (`InpAvisoLote`). Não leva stop móvel, filtro EMA nem meta do dia. Não compilada ainda. Teste: `BlueDragon_v1.00_Teste.set` deve repetir a 0.10 |
 | 0.12 | 16/12/2026 | O sinal, o ATR e a EMA seguem o tempo do gráfico (`InpTempo` = Atual), como no RedDragon. Trava `InpTempoMinimo` (padrão H1): abaixo dela o robô não abre, porque em M5 a simulação zerou a conta e em M15/M30 a queda passou de 30%. Preset novo `H4Fixo` (sinal sempre no H4). Pesquisa em `tools/pesquisa_bluedragon_012.py` |
@@ -142,3 +143,38 @@ Fora: stop móvel 4 ATR, filtro EMA200, meta do dia.
 Gatilho em 75% do alvo (ideia do dono, simulada em `tools/pesquisa_bluedragon_gatilho.py`): levar o stop para a entrada não muda nada (o zero a zero em 1R já protege; só 12 de 94 operações que chegaram a 75% não bateram o alvo, nenhuma com perda de -1R). Esticar o alvo 25% (3,75R) deu +0,145R contra +0,133R por operação, mas com menos operações (314 contra 359) e retorno médio menor (+51% contra +56%), e melhor em só 2 de 4 fusos. Não entra na 1.1, a menos que o dono peça como opção.
 Fechar na virada do dia (ideia do dono, `tools/pesquisa_bluedragon_virada.py`, simulação 2011-18 + 2026): sem swap piora o retorno (+56% base; +30% fechando tudo; +46% fechando só quem ainda corre risco) mas reduz a queda (19% para 13%). Com o swap do MT5 do dono (compras -0,0435R/noite, vendas +0,0132R/noite, média 2017-26, provavelmente alto demais para 2011-16) a base cai para +25% (queda 27%) e fechar só quem corre risco dá +42% (queda 13%). Reentrada na vela de 00:00 dobra as operações (710 contra 359). Candidato à 1.1 como opção desligada (`InpFecharViradaDia`), a confirmar no MT5.
 Sinal no M15 (muitas operações por dia; `tools/pesquisa_bluedragon_m15.py`, simulação 2011-18 + 2026, regras da 0.10, risco 1%): canal 20 dá ~3,3 operações/dia e +0,023R por operação, queda 51%, e passa a negativo com custo dobrado (-0,001R, -45%); fechar na virada piora (-69%). Canal 60: +0,054R, ~2/dia, +238% com queda 32% (canal escolhido depois de olhar vários, então com viés; custo dobrado não testado no canal 60). H4: +0,071R com swap, queda 27%. Conclusão: o custo por operação decide; M15 só vale para teste em demo com risco pequeno (0,25-0,5%), e a opção de H1/H2 (+0,10R a +0,11R na simulação anterior) é mais promissora.
+
+## Versão 1.11: a 1.1 refeita com o histórico completo (17/12/2026)
+
+**Por que refazer.** A 1.1 foi escolhida sem os anos 2019-2025 e perdeu no Testador exatamente nesses anos. Agora o motor (`tools/motor_bd11.py`, `dados_completo`) tem o ouro de mai/2011 a 17/12/2026 sem buracos:
+- 2011-2016: ticks Dukascopy (os mesmos de antes);
+- 2017 a 22/07/2025: velas M1 públicas no formato HistData (repositório github.com/tiumbj/M1_XAUUSD), em hora de Nova York com horário de verão; servidor = NY + 7 h. Conferido: diferença mediana de US$0,04-0,06 contra a Dukascopy em 2017 e de US$0,23 contra o M5 do MT5 em 2025;
+- 22/07/2025 a 17/12/2026: export M5 do MT5 do dono (o export parou em ~100 mil barras, o limite de barras do gráfico);
+- velas H4 exportadas do MT5 do dono (desde fev/2016): sinal, ATR e fechamento iguais aos do Testador.
+O M5 completo fica em `/mnt/project-files/robos/dados/XAUUSD_M5_servidor_2011-2026.csv.gz` (só preços).
+
+**Conferência com o Testador (2017 a 15/12/2026).** 1.0: 450 das 496 entradas iguais, diferença mediana de R 0,004, 42R no motor contra 50,9R no MT5 (o motor é um pouco pessimista). 1.1 antiga: 705 posições casadas com as do Testador, diferença total -1,7R; o motor também reprova a 1.1 em 2019-2026 (+30%, queda 37%).
+
+**Escolha (2.000 combinações; 2011-2018 escolhe, 2019-2026 confere; também as metades 2017-21 e 2022-26).**
+- Escolher só por 2011-2018 levaria de novo a 3 posições + juntar stops: é o melhor ali e um dos piores depois. Foi o erro da 1.1.
+- Juntar stops ganha em 2011-18 e perde em 2019-26 em todos os canais. 3 posições não melhoram 2019-26. Canal 30, 40 e 55 perdem em 2017-21.
+- 2 posições sem juntar ganham da 1.0 nas quatro janelas. Com a somada a 50% do risco, a queda fica igual ou menor.
+- A trava de lucro melhora a 1.0 e as 2 posições em quase todos os níveis testados (1,25 a 2R; +0,25 a +0,75R). 1,25 → +0,5R foi o melhor no período todo (escolha com viés); o melhor só em 2011-18 (1,25 → +0,75R) também ganha da 1.0 em 2019-26.
+- Saída por tempo (10 dias) e zero a zero cobrindo swap: misto, ficaram desligados.
+
+**Resultado no motor (swap do Testador, risco 1%):**
+
+| Janela | 1.0 | 1.11 (Teste1) | Só a trava (Teste2) | 2 posições sem trava (Teste3) | Agressivo (Teste4) |
+|---|---|---|---|---|---|
+| 2011-2018 | +19%, queda 20% | +55%, queda 22% | +32%, queda 20% | +36%, queda 21% | +65%, queda 24% |
+| 2019-2026 | +46%, queda 21% | +67%, queda 16% | +58%, queda 16% | +49%, queda 21% | +90%, queda 23% |
+| 2017-2021 | +8%, queda 24% | +24%, queda 16% | +10%, queda 22% | +17%, queda 15% | +20%, queda 20% |
+| 2022-2026 | +32%, queda 18% | +49%, queda 13% | +46%, queda 14% | +35%, queda 14% | +70%, queda 16% |
+| 2017-2026 (janela do MT5) | +43%, queda 24%, PF 1,14 | +85%, queda 16%, PF 1,22 | +61%, queda 22%, PF 1,18 | +57%, queda 21%, PF 1,16 | +105%, queda 23%, PF 1,21 |
+
+Com swap proporcional ao preço e com custo dobrado (spread US$0,50), a 1.11 também ganha da 1.0 nas quatro janelas. Ano a ano (2012-2026) a 1.11 ganha em 9 de 15 anos; perde em 2012, 2014, 2015, 2020, 2021 e 2024 (a maior diferença: 2020, +15% contra +22%).
+
+**Testes no MT5** (XAUUSD, H4, 01/01/2017 a 15/12/2026, US$500 mil, mesmo modelo de ticks, Forward = Não), um por vez:
+1. `Teste0_Igual10`: tudo de novo desligado; tem que repetir a 1.0 (496 operações, +53%).
+2. `Teste1_Recomendado`: a 1.11. Aprovar se PF >= 1,2 e melhor que a 1.0 nas duas metades.
+3. Opcionais, para separar o efeito de cada peça: `Teste2_SoTrava`, `Teste3_DuasSemTrava`, `Teste4_Agressivo` (somada com risco cheio).

@@ -197,6 +197,7 @@ def ler_planilha(v, cad):
         it0 = g('abertura', 'horarioabertura', 'entrada', 'data', 'horario', 'time', 'opentime')
         it1 = g('fechamento', 'horariofechamento', 'saida', 'closetime') or g('horario', 'time', k=1)
         isw, icm = g('swap'), g('comissao', 'commission')
+        img = g('magico', 'magic') if n[ir] not in ('magico', 'magic') else None   # coluna de mágico separada
         ilado, ivol, ip0, isl, iat = g('tipo', 'lado', 'type', 'direcao'), g('volume', 'lote', 'lots'), \
             g('preco', 'price', 'precoentrada', 'entradapreco'), g('sl', 'stop', 'stoploss'), g('ativo', 'symbol', 'simbolo')
         ops = []
@@ -205,7 +206,7 @@ def ler_planilha(v, cad):
             if lu != lu:
                 continue
             nome = str(r.iloc[ir]).strip() if r.iloc[ir] == r.iloc[ir] else ''
-            mg = num(nome) if n[ir] in ('magico', 'magic') else float('nan')
+            mg = num(nome) if n[ir] in ('magico', 'magic') else num(r.iloc[img]) if img is not None else float('nan')
             lado = str(r.iloc[ilado]).lower() if ilado is not None else ''
             ops.append(dict(t0=data(r.iloc[it0]) if it0 is not None else None, t1=data(r.iloc[it1]) if it1 is not None else None,
                             ativo=str(r.iloc[iat]) if iat is not None else '', lado='venda' if lado.startswith(('sell', 'ven')) else 'compra',
@@ -220,7 +221,10 @@ def ler_planilha(v, cad):
 
 
 def ler(path, cad):
-    abas = pd.read_excel(path, header=None, sheet_name=None)
+    if path.lower().endswith(('.csv', '.txt')):   # ex.: posicoes_<conta>.csv do exportador diário
+        abas = {'csv': pd.read_csv(path, header=None, sep=None, engine='python', dtype=str, encoding='utf-8-sig')}
+    else:
+        abas = pd.read_excel(path, header=None, sheet_name=None)
     ops = []
     for nome, v in abas.items():
         x = ler_mt5(v, cad)

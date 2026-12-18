@@ -464,7 +464,7 @@ def main():
     raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('csv', nargs='*', help='registros dos robôs (<Robo>_<conta>.csv)')
-    ap.add_argument('--excel', nargs='*', default=[], help='Excel de resultados com a coluna do robô')
+    ap.add_argument('--excel', nargs='*', default=[], help='Excel de resultados com a coluna do robô, ou posicoes_<conta>.csv do exportador diário')
     ap.add_argument('--robo', help='id do cadastro, quando o nome do CSV não diz')
     ap.add_argument('--precos', default=os.path.join(raiz, 'data', 'mercado.json'))
     ap.add_argument('--fim', help='data do relatório (padrão: último registro)')

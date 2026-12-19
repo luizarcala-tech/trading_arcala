@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v1.11)                                          |
+//| BlueDragon.mq5  (v1.12)                                          |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
@@ -20,6 +20,10 @@
 //|     arrisca InpRiscoCamadaPct (50%) do risco da primeira. Só uma |
 //|     posição por vez corre risco; a outra já tem o stop na entrada|
 //|  7. Lote calculado para perder InpRiscoPct do saldo no stop.     |
+//|  8. NOVO NA 1.12 (compra parada): na virada do dia, a COMPRA     |
+//|     aberta há InpDiasCompraRisco (8) dias corridos que ainda não |
+//|     chegou no zero a zero é fechada (ela paga swap toda noite).  |
+//|     As vendas não mudam (recebem swap).                          |
 //|                                                                  |
 //| PESQUISA DA 1.11 (tools/pesquisa_bluedragon_111.py)              |
 //|  Ouro 2011-2026 completo: Dukascopy 2011-16, HistData 2017-25,   |
@@ -34,6 +38,12 @@
 //|   2019-2026: 1.0 +46% (queda 21%); 1.11 +67% (queda 16%)         |
 //|  O Testador do MT5 é quem decide. Ainda não compilada.           |
 //+------------------------------------------------------------------+
+// VERSÃO 1.12 (19/12/2026, 1.11 + compra parada; com InpDiasCompraRisco = 0 = 1.11, preset Teste8_Igual111)
+//  - InpDiasCompraRisco (padrão 8): fecha a compra que, depois de X dias corridos, ainda não chegou no zero a zero.
+//    Pesquisa tools/pesquisa_bluedragon_swap.py (motor 2011-2026, swap do Testador, risco 1%):
+//    1.11 2011-18 +55%, 2019-26 +67%, 2017-21 +24%, 2022-26 +49%, 2017-26 +85% (queda 16%);
+//    1.12 (8 dias) +89%, +76%, +30%, +54%, +101% (queda 15%). De 6 a 11 dias melhora as 4 metades.
+//    O InpDiasMax antigo (fecha qualquer posição) piora. Escolhido vendo o período todo: o Testador decide. Não compilada.
 // VERSÃO 1.11 (17/12/2026, refeita da 1.1 com o histórico completo 2011-2026)
 //  - InpTravaR / InpTravaNivelR (padrão 1,25 / 0,5): segundo degrau do stop depois do zero a zero.
 //  - InpRiscoCamadaPct (padrão 50): a posição somada arrisca metade da primeira.
@@ -55,8 +65,8 @@
 //   - InpAvisoLote: avisa na tela quando o lote calculado fica abaixo do mínimo da corretora.
 //  NÃO levou da 0.11/0.12: stop móvel ligado, filtro EMA200, meta do dia (pioraram no Testador).
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.11"
-#property description "Blue Dragon 1.11: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro e até 2 posições a favor (a 2ª com meio risco)."
+#property version   "1.12"
+#property description "Blue Dragon 1.12: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro, até 2 posições a favor (a 2ª com meio risco) e saída da compra parada."
 
 #include <Trade\Trade.mqh>
 
@@ -98,6 +108,7 @@ input group "Saídas extras (1.1, desligadas = como a 1.0)"
 input bool   InpZeroCobreSwap     = false; // Zero a zero cobre o swap já pago (o stop anda a cada vela conforme o swap)
 input int    InpDiasMax           = 0;     // Fecha a posição depois de X dias corridos (0 = desliga)
 input bool   InpFecharVirada      = false; // Na virada do dia, fecha as posições que ainda correm risco
+input int    InpDiasCompraRisco   = 8;     // (1.12) Fecha a COMPRA que após X dias corridos não chegou no zero a zero (0 = desliga, como a 1.11)
 
 input group "Travas (0 = desliga)"
 input double InpPerdaDiariaPct    = 3.0;   // Perda do dia (% do saldo do início do dia) que fecha tudo e pausa até amanhã
@@ -122,7 +133,7 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "1.11"
+#define VERSAO "1.12"
 
 CTrade   trade;
 int      hATR = INVALID_HANDLE;
@@ -176,7 +187,7 @@ int OnInit()
    if(InpCanal < 2 || InpATRPeriodo < 2 || InpRiscoPct <= 0 || InpRiscoPct > 5 || InpStopATR <= 0 ||
       InpAlvoRR < 0 || InpZeroAZeroR < 0 || InpTrailATR < 0 || InpTentativas < 1 || InpTentativas > 10 ||
       InpHoraInicio < 0 || InpHoraFim > 24 || InpHoraInicio >= InpHoraFim ||
-      InpMaxPosicoes < 1 || InpMaxPosicoes > 5 || InpDiasMax < 0 || InpPerdaSemanalPct < 0 ||
+      InpMaxPosicoes < 1 || InpMaxPosicoes > 5 || InpDiasMax < 0 || InpDiasCompraRisco < 0 || InpPerdaSemanalPct < 0 ||
       InpRiscoCamadaPct <= 0 || InpRiscoCamadaPct > 100 || InpTravaR < 0 || InpTravaNivelR < 0 ||
       (InpTravaR > 0 && InpTravaNivelR >= InpTravaR))
    {
@@ -749,13 +760,13 @@ void GerirPosicao(ulong tk, double atr)
    }
 }
 
-// Na virada do dia do servidor: saída por tempo e fechamento de quem ainda corre risco (opcionais)
+// Na virada do dia do servidor: saída por tempo, compra parada (1.12) e fechamento de quem ainda corre risco (opcionais)
 void ViradaDoDia()
 {
    datetime hoje = InicioDoDia(TimeCurrent());
    if(hoje == diaVisto) return;
    diaVisto = hoje;
-   if(InpDiasMax <= 0 && !InpFecharVirada) return;
+   if(InpDiasMax <= 0 && !InpFecharVirada && InpDiasCompraRisco <= 0) return;
    ulong tks[];
    int n = MinhasPosicoes(tks);
    for(int i = 0; i < n; i++)
@@ -763,6 +774,8 @@ void ViradaDoDia()
       if(!PositionSelectByTicket(tks[i])) continue;
       int dias = (int)((hoje - InicioDoDia((datetime)PositionGetInteger(POSITION_TIME))) / 86400);
       if(InpDiasMax > 0 && dias >= InpDiasMax) FecharPosicao(tks[i], "tempo: " + (string)dias + " dias");
+      else if(InpDiasCompraRisco > 0 && DirSelecionada() == 1 && dias >= InpDiasCompraRisco && !NoZeroSelecionada())
+         FecharPosicao(tks[i], "compra parada: " + (string)dias + " dias sem zero a zero");
       else if(InpFecharVirada && !NoZeroSelecionada()) FecharPosicao(tks[i], "virada do dia");
    }
 }

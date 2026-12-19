@@ -12,7 +12,7 @@
   {
    "id": "bluedragon",
    "nome": "Blue Dragon",
-   "versao": "1.12",
+   "versao": "1.11",
    "arquivo": "BlueDragon.mq5",
    "magic": 20261219,
    "csv": "BlueDragon_",
@@ -21,7 +21,7 @@
    "estilo": "Segue a tendência: rompimento do canal",
    "familia": "tendencia_piramide",
    "fase": "demo",
-   "proximo": "Demo segue com a 1.11 (preset Demo, desde 17/12/2026) e o analista semanal. A 1.12 (19/12/2026: fecha a compra que em 8 dias não chegou no zero a zero) espera o Testador: Teste0_Igual111 (= 721 posições da 1.11) e Teste1_Recomendado; aprovar se PF >= 1,2 e melhor que a 1.11 em 2017-21 e 2022-26. Simulação 2017-26: +101% x +85%. Na 1.11 o Testador deu +61%, PF 1,17, queda 21%.",
+   "proximo": "3 meses de demo da 1.11 (preset Demo, desde 17/12/2026) com o analista semanal; conferir que o tempo do sinal está em H4. A 1.12 (fechar compra parada em 8 dias) foi REPROVADA no Testador em 19/12/2026: a regra agiu só 6 vezes em 10 anos e perdeu ~1,8R; PF 1,18 e 2017-21 igual à 1.11. No Testador a 1.11 fez +61%, PF 1,17, queda 21%.",
    "regras": {
     "tipo": "rompimento_canal",
     "canal": 20,
@@ -36,8 +36,7 @@
     "contrato": 100,
     "risco_camada_pct": 50,
     "trava_r": 1.25,
-    "trava_nivel_r": 0.5,
-    "dias_compra_risco": 8
+    "trava_nivel_r": 0.5
    },
    "risco_pct": 1,
    "limites": {

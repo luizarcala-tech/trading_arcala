@@ -21,7 +21,7 @@
    "estilo": "Segue a tendência: rompimento do canal",
    "familia": "tendencia_piramide",
    "fase": "demo",
-   "proximo": "3 meses de demo da 1.11 (preset Demo, desde 17/12/2026) com o analista semanal; conferir que o tempo do sinal está em H4. A 1.12 (fechar compra parada em 8 dias) foi REPROVADA no Testador em 19/12/2026: a regra agiu só 6 vezes em 10 anos e perdeu ~1,8R; PF 1,18 e 2017-21 igual à 1.11. No Testador a 1.11 fez +61%, PF 1,17, queda 21%.",
+   "proximo": "3 meses de demo da 1.11 (preset Demo, desde 17/12/2026) com o analista semanal. No Testador (2017-2026) a 1.11 fez +61%, PF 1,17, queda 21% contra +53%, PF 1,17, queda 22% da 1.0: mais lucro com o mesmo risco, sem passar de PF 1,2. Opcional: Teste4_Agressivo (somada com risco cheio).",
    "regras": {
     "tipo": "rompimento_canal",
     "canal": 20,
@@ -50,7 +50,6 @@
    },
    "referencia": "data/referencia_bluedragon.json",
    "pesquisa": [
-    "tools/pesquisa_bluedragon_swap.py",
     "tools/pesquisa_bluedragon_111.py",
     "tools/motor_bd11.py",
     "tools/pesquisa_bluedragon_11.py",

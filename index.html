@@ -1017,8 +1017,8 @@ function gl(k){const g=GL[k];if(!g)return;$('glT').textContent=g[0];$('glP').tex
 $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('gl').classList.remove('on')});
 
 
-/* ---------- ROBÔ: Blue Dragon 1.11 (a 1.12 foi reprovada no Testador em 19/12/2026; diasCompra fica 0) ---------- */
-const BD={canal:20,atrN:14,stopATR:2,alvoRR:3,zeroR:1,folgaPts:30,travaR:1.25,travaNv:.5,maxPos:2,riscoCam:.5,juntar:0,diasCompra:0,risco:.01,ddMax:15,diaMax:3,contrato:100};
+/* ---------- ROBÔ: Blue Dragon 1.11 ---------- */
+const BD={canal:20,atrN:14,stopATR:2,alvoRR:3,zeroR:1,folgaPts:30,travaR:1.25,travaNv:.5,maxPos:2,riscoCam:.5,juntar:0,risco:.01,ddMax:15,diaMax:3,contrato:100};
 const usd=v=>(v<0?'−':'')+'US$ '+Math.abs(v).toLocaleString('pt-BR',{maximumFractionDigits:0});
 function bdH4(){if(!D)return[];const tf=TF[S.tf]||15,out=[];let cur=null;
  for(let i=0;i<D.N;i++){const s=D.times?String(D.times[i]).slice(0,19):new Date(Date.now()-tf*(D.N-1-i)*6e4).toISOString().slice(0,19),h=+s.slice(11,13),k=s.slice(0,10)+'T'+String(h-h%4).padStart(2,'0');
@@ -1030,10 +1030,7 @@ function bdCamada(ab,d){if(!ab.length)return 1;if(ab.length>=BD.maxPos)return 0;
 function bdZero(ab,c,folga){for(const q of ab){if(!q.be&&(c-q.e)*q.d>=BD.zeroR*q.r){q.sl=q.e+q.d*folga;q.be=1}
   if(BD.travaR&&q.be&&(c-q.e)*q.d>=BD.travaR*q.r){const ns=q.e+q.d*BD.travaNv*q.r;if((ns-q.sl)*q.d>0){q.sl=ns;q.trava=1}}}}
 function bdSim(B){const pt=10**-(D.dp||2),folga=BD.folgaPts*pt,tr=[],end=B.length-(B.length&&B[B.length-1].forming?1:0);let ab=[];
- const dia=t=>Date.parse(String(t).slice(0,10))/864e5;
- for(let j=1;j<end;j++){const p=B[j-1];
-  if(BD.diasCompra&&dia(B[j].t)!==dia(p.t))ab=ab.filter(q=>{if(q.d>0&&!q.be&&dia(B[j].t)-dia(q.t)>=BD.diasCompra){tr.push({...q,x:B[j].o,t1:B[j].t,R:(B[j].o-q.e)/q.r,w:q.cam>1?BD.riscoCam:1,why:'compra parada'});return false}return true});
-  bdZero(ab,p.c,folga);
+ for(let j=1;j<end;j++){const p=B[j-1];bdZero(ab,p.c,folga);
   if(p.sig&&p.atr){const cam=bdCamada(ab,p.sig);if(cam){const d=p.sig,e=B[j].o,r=BD.stopATR*p.atr,n={d,e,r,sl:e-d*r,tp:e+d*BD.alvoRR*r,t:B[j].t,j,be:0,cam};
    if(cam>1&&BD.juntar)for(const q of ab)if(q.d===d&&(n.sl-q.sl)*d>0){q.sl=n.sl;q.junta=1}ab.push(n)}}
   const b=B[j];ab=ab.filter(q=>{const hs=q.d>0?b.l<=q.sl:b.h>=q.sl,ht=q.d>0?b.h>=q.tp:b.l<=q.tp;

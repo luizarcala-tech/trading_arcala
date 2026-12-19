@@ -1,10 +1,10 @@
-"""Horários e semanas do mês no Blue Dragon 1.12 (19/12/2026, pedido do dono, horário de Brasília).
+"""Horários e semanas do mês no Blue Dragon (regras da 1.11 + compra parada 8 dias, variante descartada) (19/12/2026, pedido do dono, horário de Brasília).
 O robô só entra na abertura de uma vela H4 do servidor (0, 4, 8, 12, 16, 20 h do servidor = Nova York + 7 h).
 Em Brasília isso vira 6 horários fixos que mudam 1 h com o horário de verão dos EUA (e do Brasil até 2019).
 Parte 1: resultado por operação (R ponderado pelo risco) por horário de entrada, semana do mês (dias 1-7, 8-14, 15-21,
 22-28, 29-31) e dia da semana, separado em 2011-18 e 2019-26 (a vantagem tem que aparecer nas duas metades).
 Parte 2: simulação tirando cada horário / semana / dia (o motor refaz tudo, porque uma entrada pulada libera outra).
-Motor tools/motor_bd11.py, regras da 1.12 (1.11 + compra parada 8 dias), swap do Testador, risco 1%.
+Motor tools/motor_bd11.py, regras da 1.11 + compra parada 8 dias (variante que foi reprovada no MT5 e apagada; o efeito do calendário não depende dela), swap do Testador, risco 1%.
 Resultado (19/12/2026): horários e dias da semana sem padrão que se repita nas duas metades; tirar qualquer horário piora
 ou empata (10-11h e 06-07h de Brasília são os que mais rendem). Semana do mês: dias 29-31 negativos nas duas metades
 (-0,18R n=43 e -0,36R n=55), em 12 de 16 anos, compras e vendas; último dia útil -0,36R. Simulação sem abrir no fim do mês

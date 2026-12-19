@@ -9,7 +9,7 @@ Também com swap 'proporcional' ao preço (o Testador usa valor fixo, que pesa d
 Resultado (swap do Testador; 2011-18 | 2019-26 | 2017-21 | 2022-26 | 2017-26):
   1.11 atual            +55 | +67 | +24 | +49 | +85 (queda 16%)
   compra sem zero a zero há N dias corridos fecha: N=6 +89|+82|+36|+57|+113; 8 +89|+76|+30|+54|+101; 10 +70|+71|+29|+50|+93
-    (N de 6 a 11 melhora as 4 metades, nos dois modelos de swap; 5 piora 2019-26; >=12 quase não age). CANDIDATO (precisa de código: 1.12).
+    (N de 6 a 11 melhora as 4 metades, nos dois modelos de swap; 5 piora 2019-26; >=12 quase não age). Virou a 1.12, REPROVADA no MT5 em 19/12/2026 (agiu 6 vezes em 10 anos, -1,8R; 3 dias pior) e apagada a pedido do dono.
   InpDiasMax que já existe (fecha qualquer posição): pior (N=10 +75%, queda 22%).
   cobre swap: pior. Quarta (compras em risco): +102% mas 2022-26 +44 e queda 22%. Virada compras: 2022-26 +20. Reprovados.
   Sem swap (teto): +172%, queda 11%.

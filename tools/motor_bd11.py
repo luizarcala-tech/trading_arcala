@@ -57,13 +57,15 @@ MULT = np.array([1.0, 1.0, 1.0, 3.0, 1.0, 0.0, 0.0])
 @nb.njit(cache=True)
 def sim(O, H, L, C, nova, sig, atr, hc, dia, wd, mult,
         k, rr, be, folga, spr_base, sw_c, sw_v, sw_prop, maxpos, cobre, dias_max, virada, risco, oposto, junta,
-        add_r, risco_cam, trava_r, trava_nv, escada):
+        add_r, risco_cam, trava_r, trava_nv, escada, lado_regra, quarta, tempo_so_risco):
     """Devolve matriz de operações: [barra_entrada, barra_saida, lado, R_total, R_preco, R_swap, tipo_saida, risco_$_rel]
     tipo_saida: 0 stop, 1 alvo, 2 zero a zero (stop no lucro/zero), 3 tempo, 4 virada, 5 fim.
     add_r: camada nova só se TODAS as abertas fecharam a vela H4 com pelo menos add_r x risco a favor (0 = basta o zero a zero).
     risco_cam: fração do risco usada nas camadas 2 em diante (1 = igual à primeira).
     trava_r/trava_nv/escada: quando o fechamento H4 anda trava_r x risco a favor, o stop sobe para entrada + trava_nv x risco;
-    com escada > 0, cada escada x risco a mais sobe a trava mais escada x risco."""
+    com escada > 0, cada escada x risco a mais sobe a trava mais escada x risco.
+    lado_regra 1: virada/quarta/dias_max só valem para compras (as que pagam swap). quarta 1: fecha na virada de quarta para
+    quinta (swap triplo) quem ainda corre risco. tempo_so_risco 1: dias_max só fecha quem ainda não chegou no zero a zero."""
     n = len(C); MX = 8
     out = np.zeros((60000, 9)); m = 0
     B = 1.0
@@ -80,8 +82,10 @@ def sim(O, H, L, C, nova, sig, atr, hc, dia, wd, mult,
             for j in range(MX):
                 if pd_[j] == 0: continue
                 fecha = -1
-                if virada == 1 and not pbe[j]: fecha = 4
-                if dias_max > 0 and (dia[i] - dia[pib[j]]) >= dias_max: fecha = 3
+                aplica = lado_regra == 0 or pd_[j] == 1
+                if aplica and virada == 1 and not pbe[j]: fecha = 4
+                if aplica and quarta == 1 and wd[i] == 3 and not pbe[j]: fecha = 4
+                if aplica and dias_max > 0 and (dia[i] - dia[pib[j]]) >= dias_max and not (tempo_so_risco == 1 and pbe[j]): fecha = 3
                 if fecha >= 0:
                     s = pd_[j]
                     sai = O[i] if s == 1 else O[i] + spr
@@ -160,7 +164,8 @@ def sim(O, H, L, C, nova, sig, atr, hc, dia, wd, mult,
     return out[:m]
 
 PADRAO = dict(k=2.0, rr=3.0, be=1.0, folga=0.30, spr=0.25, swap='testador', maxpos=1, cobre=0, dias_max=0,
-              virada=0, risco=0.01, oposto=0, junta=0, add_r=0.0, risco_cam=1.0, trava_r=0.0, trava_nv=0.0, escada=0.0)
+              virada=0, risco=0.01, oposto=0, junta=0, add_r=0.0, risco_cam=1.0, trava_r=0.0, trava_nv=0.0, escada=0.0,
+              lado_regra=0, quarta=0, tempo_so_risco=0)
 
 def rodar(d, **kw):
     p = dict(PADRAO); p.update(kw)
@@ -169,7 +174,8 @@ def rodar(d, **kw):
     else: sc, sv, prop = SW_COMPRA, SW_VENDA, False
     o = sim(d['O'], d['H'], d['L'], d['C'], d['nova'], d['sig'], d['atr'], d['hc'], d['dia'], d['wd'], MULT,
             p['k'], p['rr'], p['be'], p['folga'], p['spr'], sc, sv, prop, p['maxpos'], p['cobre'], p['dias_max'],
-            p['virada'], p['risco'], p['oposto'], p['junta'], p['add_r'], p['risco_cam'], p['trava_r'], p['trava_nv'], p['escada'])
+            p['virada'], p['risco'], p['oposto'], p['junta'], p['add_r'], p['risco_cam'], p['trava_r'], p['trava_nv'], p['escada'],
+            p['lado_regra'], p['quarta'], p['tempo_so_risco'])
     o = o[np.argsort(o[:, 1], kind='stable')]
     df = pd.DataFrame(o, columns=['ib', 'is', 'lado', 'R', 'Rp', 'Rsw', 'tipo', 'rs', 'f'])
     df['t_in'] = d['idx'][df.ib.astype(int)]; df['t_out'] = d['idx'][df['is'].astype(int)]

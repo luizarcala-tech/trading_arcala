@@ -1,12 +1,13 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **1.11** (17/12/2026; a 1.1 refeita com o histórico completo 2011-2026, ainda não compilada nem testada no MT5). A melhor versão testada no MT5 até agora é a 1.0 (= 0.10: 496 operações, +53%, PF 1,17, queda 22,3% em 2017-2026). A 1.1 com 3 posições e juntar stops foi REPROVADA no Testador.
+Versão atual: **1.12** (20/12/2026; a 1.11 + mão pela força da tendência; não compilada, aguardando o Testador). A demo segue na **1.11** (+61%, PF 1,166, queda 21,4% no Testador 2017-2026) até a 1.12 ser aprovada. A primeira 1.12 (fechar compra parada por causa do swap) foi reprovada e apagada em 19/12/2026; o nome 1.12 foi reaproveitado.
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
 
 | Versão | Data | O que mudou |
 |---|---|---|
+| 1.12 | 20/12/2026 | Mão pela força da tendência (`InpModoMao`): força = (fechamento da vela do sinal − EMA200 H4) / ATR(14), a favor do sinal (×−1 nas vendas). Abaixo de `InpMaoLimite1` (2 ATR) usa `InpMaoFracaPct` (75%) do risco, até `InpMaoLimite2` (5 ATR) `InpMaoMediaPct` (100%), acima `InpMaoFortePct` (150%). A posição somada continua com 50% sobre a mão da sua faixa. O registro da entrada ganha `mao N% forca X ATR` (a Mesa e o analista conferem o lote com a mão). Com `InpModoMao` = fixa é a 1.11. Presets da 1.11 em `presets/v1.11_arquivo/`. Não compilada ainda. Pesquisa em `/mnt/project-files/robos/pesquisas/Risco_Tendencia_e_Stop_BD_2026-12-20.md` |
 | 1.11 | 17/12/2026 | A 1.1 refeita com o histórico completo (2011-2026, sinais pelas velas H4 da corretora). Trava de lucro: quando uma vela fecha 1,25 vez o risco a favor, o stop sobe para a entrada + 0,5 vez o risco (`InpTravaR`, `InpTravaNivelR`). Risco da posição somada em % da primeira (`InpRiscoCamadaPct`, padrão 50). Padrões novos: `InpMaxPosicoes` 3 → 2 e `InpJuntarStops` ligado → desligado. Com 1 posição, trava 0 e juntar desligado = 1.0. Presets da 1.1 em `presets/v1.10_arquivo/`. Não compilada ainda. Pesquisa em `tools/pesquisa_bluedragon_111.py` |
 | 1.1 | 17/12/2026 | Piramidar: até `InpMaxPosicoes` (3) posições no mesmo sentido; a nova só abre quando todas as abertas já estão no zero a zero, então só uma corre risco. `InpJuntarStops` (ligado): ao somar, o stop das antigas sobe até o stop da nova. Opções desligadas: zero a zero cobre o swap (`InpZeroCobreSwap`), saída por tempo (`InpDiasMax`), fechar na virada quem corre risco (`InpFecharVirada`), perda semanal (`InpPerdaSemanalPct`). Painel com várias posições, risco em dinheiro e quanto os stops perdem ou travam. CSV com `pos <número>` e resultado/swap/comissão em toda saída. Com 1 posição e as opções desligadas = 1.0. Compilou e rodou no MT5 do dono; o padrão foi reprovado (PF 1,06, queda 39%). Pesquisa em `tools/motor_bd11.py`, `tools/pesquisa_bluedragon_11.py` e `_11b.py` |
 | 1.0 | 16/12/2026 | Lote A, partindo do código da 0.10 (as regras de entrada e saída são idênticas): tamanho da operação por risco %, alvo em US$ ou alvo em % (`InpModoTamanho`); perda do dia sobre o patrimônio do início do dia (`InpPerdaDiaPatrimonio`, desligada); sinal no tempo do gráfico (`InpTempo` = Atual, padrão H4 fixo) com trava `InpTempoMinimo` (H1); aviso na tela quando o lote fica abaixo do mínimo da corretora (`InpAvisoLote`). Não leva stop móvel, filtro EMA nem meta do dia. Não compilada ainda. Teste: `BlueDragon_v1.00_Teste.set` deve repetir a 0.10 |
@@ -186,3 +187,27 @@ H4, 01/01/2017 a 15/12/2026, US$500 mil, 2% de ticks reais: **+US$304 mil (+61%)
 - A simulação previa +85% e PF 1,22: errou para cima (motor 68,7R contra 55,8R no MT5; a 1.0 no motor fica 9R abaixo do MT5).
 - De onde veio a diferença para a 1.0 (+4,9R): trava de lucro +2,8R (71 zero a zero viraram +0,5R; 14 alvos viraram +0,5R); posição somada +12,8R (297 posições, +0,086R cada sobre o próprio risco); 54 entradas que a 1.0 fazia com risco cheio a 1.11 fez com meio risco porque havia uma posição sobrando (-7,6R); 54 bloqueadas (+5R, a 1.0 perdeu nelas).
 - Fase: demo (o dono pôs a 1.11 na demo em 17/12). Referência do analista trocada para as 721 posições deste teste. Opcional: `Teste4_Agressivo` (somada com risco cheio).
+
+## Versão 1.12: mão pela força da tendência (20/12/2026)
+
+Ideia da pesquisa de vencedoras e perdedoras (20/12): as operações a favor de uma tendência forte (preço longe da EMA200 H4, medido em ATR) rendem mais por R. Em vez de filtrar (o que já falhou várias vezes), a 1.12 muda só o tamanho da mão.
+
+**Resultado no motor (2011-2026, swap do Testador), CAGR / queda máxima:**
+
+| Variante | 2011-2026 | 2017-2026 |
+|---|---|---|
+| 1.11 (fixa 1%) | 6,3% / 22% | 6,4% / 16% |
+| Fixa 1,25% (controle) | 7,7% / 27% | não medido |
+| Faixas B 0,75/1/1,5% | 9,4% / 24% | 8,5% / 24% |
+| Faixas D 0,5/1/1,5% | 9,7% / 25% | não medido |
+| Faixas F 0,5/1/2% | 12,4% / 31% | 10,6% / 31% |
+
+Nas 721 posições reais do Testador da 1.11 (pesando cada uma pela faixa, 2017-21 / 2022-26): 1.11 19,8R / 36,0R; B 25,6R / 50,4R; D 21,6R / 53,2R. O controle "fixa 1,25%" serve para separar o efeito das faixas do simples aumento de risco médio. Cuidado: a ideia saiu do garimpo das mesmas operações; só o Testador confirma.
+
+**Testes no MT5** (XAUUSD, H4, 01/01/2017 a 15/12/2026, US$500 mil, mesmo modelo de ticks, lucro em pips DESMARCADO, Forward = Não), um por vez:
+1. `Teste0_Igual111`: mão fixa 1%; tem que repetir a 1.11 (721 posições, +61%).
+2. `Teste1_FaixasB`: o principal.
+3. `Teste2_Fixo125`: controle (risco fixo 1,25%).
+4. `Teste3_FaixasF` (agressivo) e, opcional, `Teste4_FaixasD`.
+
+Aprovar só se for melhor que a 1.11 nas duas metades (2017-21 e 2022-26), PF >= 1,2, queda aceitável e melhor que o controle fixo 1,25% com queda parecida. Comparar também o CAGR.

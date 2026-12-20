@@ -297,8 +297,8 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
   <div id="rbRes" class="scroll"></div>
 </section>
 <section class="w">
-  <h2>Blue Dragon 1.11: sinal agora</h2>
-  <p class="mut sm">As mesmas regras do robô: rompimento pelo fechamento do canal de 20 velas H4, entrada na abertura da vela seguinte, stop de 2 ATR(14) H4, alvo de 3 vezes o stop e stop na entrada (+30 pontos) quando uma vela fecha 1 vez o risco a favor. Novo na 1.11: quando uma vela fecha 1,25 vez o risco a favor, o stop sobe para a entrada + 0,5 vez o risco (trava de lucro). Com a posição já no zero a zero, um novo rompimento no mesmo sentido soma mais uma (até 2), com metade do risco. O stop das antigas não muda. A decisão de operar na mão é sua.</p>
+  <h2>Blue Dragon 1.11: sinal agora (1.12 no Testador)</h2>
+  <p class="mut sm">As mesmas regras do robô: rompimento pelo fechamento do canal de 20 velas H4, entrada na abertura da vela seguinte, stop de 2 ATR(14) H4, alvo de 3 vezes o stop e stop na entrada (+30 pontos) quando uma vela fecha 1 vez o risco a favor. Novo na 1.11: quando uma vela fecha 1,25 vez o risco a favor, o stop sobe para a entrada + 0,5 vez o risco (trava de lucro). Com a posição já no zero a zero, um novo rompimento no mesmo sentido soma mais uma (até 2), com metade do risco. O stop das antigas não muda. Em teste na 1.12: o tamanho da mão muda com a força da tendência (distância do fechamento à EMA200 H4, em ATR, a favor do sinal): abaixo de 2 ATR 75% do risco, de 2 a 5 ATR 100%, acima de 5 ATR 150%. A decisão de operar na mão é sua.</p>
   <p class="sm" id="bdDados"></p>
   <div class="card" id="bdSinal"></div>
   <h3>Últimos sinais nos preços da Mesa</h3>
@@ -1017,14 +1017,17 @@ function gl(k){const g=GL[k];if(!g)return;$('glT').textContent=g[0];$('glP').tex
 $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('gl').classList.remove('on')});
 
 
-/* ---------- ROBÔ: Blue Dragon 1.11 ---------- */
-const BD={canal:20,atrN:14,stopATR:2,alvoRR:3,zeroR:1,folgaPts:30,travaR:1.25,travaNv:.5,maxPos:2,riscoCam:.5,juntar:0,risco:.01,ddMax:15,diaMax:3,contrato:100};
+/* ---------- ROBÔ: Blue Dragon 1.11 (demo) e 1.12 (mão pela força, em teste) ---------- */
+const BD={canal:20,atrN:14,stopATR:2,alvoRR:3,zeroR:1,folgaPts:30,travaR:1.25,travaNv:.5,maxPos:2,riscoCam:.5,juntar:0,risco:.01,ddMax:15,diaMax:3,contrato:100,
+ maoEMA:200,maoLim1:2,maoLim2:5,maoPct:[75,100,150]};/* mão da 1.12 (em teste no Testador; a demo segue na 1.11): força = (fechamento − EMA200)/ATR a favor do sinal */
+function bdMao(b,d){if(!b||!b.ema||!b.atr)return null;const f=(b.c-b.ema)/b.atr*d,P=BD.maoPct;return{f,pct:f<BD.maoLim1?P[0]:f<BD.maoLim2?P[1]:P[2]}}
 const usd=v=>(v<0?'−':'')+'US$ '+Math.abs(v).toLocaleString('pt-BR',{maximumFractionDigits:0});
 function bdH4(){if(!D)return[];const tf=TF[S.tf]||15,out=[];let cur=null;
  for(let i=0;i<D.N;i++){const s=D.times?String(D.times[i]).slice(0,19):new Date(Date.now()-tf*(D.N-1-i)*6e4).toISOString().slice(0,19),h=+s.slice(11,13),k=s.slice(0,10)+'T'+String(h-h%4).padStart(2,'0');
   if(!cur||cur.k!==k){cur={k,t:k+':00:00',o:D.O[i],h:D.H[i],l:D.L[i],c:D.C[i],n:0};out.push(cur)}cur.h=Math.max(cur.h,D.H[i]);cur.l=Math.min(cur.l,D.L[i]);cur.c=D.C[i];cur.n++}
  if(out.length&&out[out.length-1].n*tf<240-tf)out[out.length-1].forming=1;
  const tr=out.map((b,i)=>i?Math.max(b.h,out[i-1].c)-Math.min(b.l,out[i-1].c):b.h-b.l);out.forEach((b,i)=>{if(i>=BD.atrN-1){let s=0;for(let j=i-BD.atrN+1;j<=i;j++)s+=tr[j];b.atr=s/BD.atrN}});
+ {const k=2/(BD.maoEMA+1);let e=null;out.forEach((b,i)=>{e=e===null?b.c:e+k*(b.c-e);if(i>=BD.maoEMA-1)b.ema=e})}
  out.forEach((b,i)=>{if(i>=BD.canal){let mx=-Infinity,mn=Infinity;for(let j=i-BD.canal;j<i;j++){mx=Math.max(mx,out[j].h);mn=Math.min(mn,out[j].l)}b.mx=mx;b.mn=mn;b.sig=b.c>mx?1:b.c<mn?-1:0}});return out}
 function bdCamada(ab,d){if(!ab.length)return 1;if(ab.length>=BD.maxPos)return 0;return ab.every(q=>q.d===d&&q.be)?ab.length+1:0}
 function bdZero(ab,c,folga){for(const q of ab){if(!q.be&&(c-q.e)*q.d>=BD.zeroR*q.r){q.sl=q.e+q.d*folga;q.be=1}
@@ -1044,7 +1047,7 @@ function robo(){rbFunil();rbResultados();const B=bdH4(),real=S.custom&&D.times;
  if(ab.length){const d=ab[0].d,n=ab.length;h=`<p class="big">${n} ${d>0?'compra':'venda'}${n>1?'s':''} aberta${n>1?'s':''}</p>`+ab.map(p=>`<p>Posição ${p.cam} desde ${esc(bdTxtT(p.t))}: entrada ${f(p.e)} · stop ${f(p.sl)}${p.be?' (no zero a zero ou acima)':''} · alvo ${f(p.tp)}</p>`).join('')}
  const nx=ab.map(q=>({...q}));if(L)bdZero(nx,L.c,s.folga);
  if(L&&L.sig&&L.atr){const d=L.sig,r=BD.stopATR*L.atr,e=L.c,cam=bdCamada(nx,d);
-  if(cam)h+=`<p class="big ${d>0?'ok':'no'}">Sinal de ${d>0?'compra':'venda'} na abertura da próxima vela H4${cam>1?` (soma a posição ${cam} de ${BD.maxPos})`:''}</p><p>A vela de ${esc(bdTxtT(L.t))} fechou em ${f(L.c)}, ${d>0?'acima da máxima':'abaixo da mínima'} das 20 velas anteriores (${f(d>0?L.mx:L.mn)}).</p><p>Entrada perto de ${f(e)} · stop ${f(e-d*r)} (2 ATR = ${f(r)}) · alvo ${f(e+d*BD.alvoRR*r)} (3R) · stop vai para a entrada +30 pontos quando uma vela fechar em ${f(e+d*r)} e para ${f(e+d*BD.travaNv*r)} (trava de lucro) quando fechar em ${f(e+d*BD.travaR*r)}.${cam>1?` Posição somada: ${fmt(BD.riscoCam*100,0)}% do risco.`:''}${cam>1&&BD.juntar?` O stop das posições antigas sobe para ${f(e-d*r)}.`:''}</p><p class="mut sm">Valores aproximados: a entrada real é o preço de abertura da próxima vela.</p>`;
+  if(cam)h+=`<p class="big ${d>0?'ok':'no'}">Sinal de ${d>0?'compra':'venda'} na abertura da próxima vela H4${cam>1?` (soma a posição ${cam} de ${BD.maxPos})`:''}</p><p>A vela de ${esc(bdTxtT(L.t))} fechou em ${f(L.c)}, ${d>0?'acima da máxima':'abaixo da mínima'} das 20 velas anteriores (${f(d>0?L.mx:L.mn)}).</p><p>Entrada perto de ${f(e)} · stop ${f(e-d*r)} (2 ATR = ${f(r)}) · alvo ${f(e+d*BD.alvoRR*r)} (3R) · stop vai para a entrada +30 pontos quando uma vela fechar em ${f(e+d*r)} e para ${f(e+d*BD.travaNv*r)} (trava de lucro) quando fechar em ${f(e+d*BD.travaR*r)}.${cam>1?` Posição somada: ${fmt(BD.riscoCam*100,0)}% do risco.`:''}${cam>1&&BD.juntar?` O stop das posições antigas sobe para ${f(e-d*r)}.`:''}</p>${(()=>{const m=bdMao(L,d);return m?`<p class="sm">Força da tendência: ${fmt(m.f,1)} ATR da EMA200 H4 a favor. A 1.12 (em teste, faixas B) usaria mão de ${m.pct}% (risco ${fmt(BD.risco*100*m.pct/100*(cam>1?BD.riscoCam:1),2)}%). A demo na 1.11 usa 100%.</p>`:'<p class="mut sm">Poucas velas H4 para a EMA200 da mão da 1.12.</p>'})()}<p class="mut sm">Valores aproximados: a entrada real é o preço de abertura da próxima vela.</p>`;
   else h+=`<p class="mut sm">A última vela (${esc(bdTxtT(L.t))}) deu sinal de ${d>0?'compra':'venda'}, mas o robô não abre: ${nx.length>=BD.maxPos?'já tem '+BD.maxPos+' posições':nx.some(q=>q.d!==d)?'a posição aberta é do outro lado':'ainda tem posição correndo risco (antes do zero a zero)'}.</p>`}
  else if(ab.length){const cam=bdCamada(nx,ab[0].d);h+=`<p class="mut sm">${nx.length>=BD.maxPos?`Já tem ${BD.maxPos} posições, o máximo: o robô não soma outra.`:cam?`Todas já estão no zero a zero: um novo rompimento ${ab[0].d>0?'para cima':'para baixo'} soma a posição ${cam} de ${BD.maxPos}.`:'Ainda tem posição correndo risco: o robô só soma outra depois que ela chegar ao zero a zero.'}</p>`}
  else if(L&&L.mx){const up=L.mx-L.c,dn=L.c-L.mn;h=`<p class="big">Sem sinal: o preço está dentro do canal</p><p>Última vela H4 fechada (${esc(bdTxtT(L.t))}) em ${f(L.c)}. Para comprar, uma vela precisa fechar acima de ${f(L.mx)} (falta ${f(up)}). Para vender, abaixo de ${f(L.mn)} (falta ${f(dn)}).</p>`}
@@ -1057,7 +1060,7 @@ function bdParse(text){const L=text.trim().split(/\r?\n/).filter(Boolean);if(!L.
  return L.slice(1).map(l=>{const c=l.split(sep);const g=k=>(c[ix(k)]||'').trim();return{t:g('horario_servidor').replace(/\./g,'-').replace(' ','T'),ev:g('evento'),lado:g('lado'),lote:num(g('lote')),preco:num(g('preco')),saldo:num(g('saldo')),pat:num(g('patrimonio')),det:c.slice(ix('detalhe')).join(sep).trim()}}).filter(x=>x.t)}
 function bdTrades(R){const tr=[],por={};let ab=[];const pid=d=>{const m=String(d).match(/\bpos\s+(\d+)/i);return m?m[1]:null},val=(d,k)=>{const m=String(d).match(new RegExp(k+'\\s+(-?[\\d.]+)','i'));return m?+m[1]:NaN};
  for(const r of R){const id=pid(r.det);
-  if(r.ev==='entrada'){const m=r.det.match(/stop\s+([\d.]+)\s+alvo\s+([\d.]+)\s+risco\s+([\d.]+)/i),cm=r.det.match(/camada\s+(\d+)/i);const cur={t:r.t,d:r.lado==='venda'?-1:1,lote:r.lote,e:r.preco,saldo:r.saldo,sl:m?+m[1]:NaN,tp:m?+m[2]:NaN,risco:m?+m[3]:NaN,stops:[],pos:id,cam:cm?+cm[1]:1,comIn:val(r.det,'comissao')};tr.push(cur);ab.push(cur);if(id)por[id]=cur}
+  if(r.ev==='entrada'){const m=r.det.match(/stop\s+([\d.]+)\s+alvo\s+([\d.]+)\s+risco\s+([\d.]+)/i),cm=r.det.match(/camada\s+(\d+)/i);const mo=r.det.match(/mao\s+([\d.]+)%/i);const cur={t:r.t,d:r.lado==='venda'?-1:1,lote:r.lote,e:r.preco,saldo:r.saldo,sl:m?+m[1]:NaN,tp:m?+m[2]:NaN,risco:m?+m[3]:NaN,stops:[],pos:id,cam:cm?+cm[1]:1,mao:mo?+mo[1]:100,comIn:val(r.det,'comissao')};tr.push(cur);ab.push(cur);if(id)por[id]=cur}
   else if(r.ev==='stop'||r.ev==='fechou'){let cur=id?(por[id]&&!por[id].t1?por[id]:null):(ab[ab.length-1]||null);if(!cur)continue;
    if(r.ev==='stop')cur.stops.push(r);
    else{cur.t1=r.t;cur.x=r.preco;const res=val(r.det,'resultado'),sw=val(r.det,'swap'),co=val(r.det,'comissao');
@@ -1151,7 +1154,7 @@ function bdCheck(t,B){const C=rbCfg(),out={};const idx=ts=>{const k=ts.slice(0,1
  const pt=10**-(D&&D.dp||2),z=t.stops.find(s=>/zero/i.test(s.det));
  if(!C.zeroR)out.zero=['wa','este robô não usa zero a zero'];else if(z){const fo=(z.preco-t.e)*t.d/pt;out.zero=[Math.abs(fo-C.folgaPts)<=5?'ok':'no',`stop foi para a entrada ${fo>=0?'+':''}${fmt(fo,0)} pontos em ${bdTxtT(z.t)}`]}
  else if(C.canal&&j>=0&&isFinite(t.risco)){let need=null;for(let k=j;k<B.length&&(!t.t1||B[k].t<=t.t1);k++){if(!B[k].forming&&(B[k].c-t.e)*t.d>=C.zeroR*t.risco&&(!t.t1||B[k].t<t.t1.slice(0,13))){need=B[k];break}}out.zero=need?['no',`a vela de ${bdTxtT(need.t)} fechou 1R a favor e o stop não foi para a entrada`]:['ok','não chegou a 1R a favor']}else out.zero=['wa','sem preços para conferir'];
- if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*C.contrato/t.saldo*100;const al=C.risco*100*((t.cam||1)>1?(BD.riscoCam||1):1);out.lote=[Math.abs(rp-al)<=.3*al?'ok':'no',`${fmt(rp,2)}% do saldo no stop${(t.cam||1)>1?` (posição somada: ${fmt(al,2)}%)`:''}`]}else out.lote=['wa','sem dados'];
+ if(isFinite(t.risco)&&t.lote&&t.saldo){const rp=t.lote*t.risco*C.contrato/t.saldo*100;const al=C.risco*100*((t.cam||1)>1?(BD.riscoCam||1):1)*(t.mao||100)/100;out.lote=[Math.abs(rp-al)<=.3*al?'ok':'no',`${fmt(rp,2)}% do saldo no stop${(t.cam||1)>1||(t.mao||100)!==100?` (esperado ${fmt(al,2)}%${(t.mao||100)!==100?`, mão ${fmt(t.mao,0)}%`:''})`:''}`]}else out.lote=['wa','sem dados'];
  return out}
 function bdFaixa(Rs,base,txt){const n=Rs.length;if(!n||!base||!base.length)return'';const BDREF=base;const sims=5000,so=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(let k=0;k<sims;k++){let s=0;for(let i=0;i<n;i++)s+=BDREF[Math.floor(rnd()*BDREF.length)];so.push(s)}so.sort((a,b)=>a-b);

@@ -21,7 +21,7 @@
    "estilo": "Segue a tendência: rompimento do canal",
    "familia": "tendencia_piramide",
    "fase": "demo",
-   "proximo": "3 meses de demo da 1.11 (preset Demo, desde 17/12/2026) com o analista semanal. No Testador (2017-2026) a 1.11 fez +61%, PF 1,17, queda 21% contra +53%, PF 1,17, queda 22% da 1.0: mais lucro com o mesmo risco, sem passar de PF 1,2. Opcional: Teste4_Agressivo (somada com risco cheio).",
+   "proximo": "3 meses de demo da 1.11 (preset Demo da 1.11, desde 17/12/2026) com o analista semanal. Em paralelo, a 1.12 (mão pela força da tendência: 75%/100%/150% do risco conforme a distância à EMA200 H4 em ATR) vai ao Testador 2017-2026: Teste0_Igual111, Teste1_FaixasB, Teste2_Fixo125, Teste3_FaixasF. Aprovar só se melhor que a 1.11 nas duas metades e PF >= 1,2.",
    "regras": {
     "tipo": "rompimento_canal",
     "canal": 20,
@@ -50,13 +50,28 @@
    },
    "referencia": "data/referencia_bluedragon.json",
    "pesquisa": [
+    "/mnt/project-files/robos/pesquisas/Risco_Tendencia_e_Stop_BD_2026-12-20.md",
     "tools/pesquisa_bluedragon_111.py",
     "tools/motor_bd11.py",
     "tools/pesquisa_bluedragon_11.py",
     "tools/pesquisa_bluedragon_11b.py",
     "tools/pesquisa_bluedragon.py",
     "tools/pesquisa_bluedragon_virada.py"
-   ]
+   ],
+   "versao_teste": "1.12",
+   "regras_1_12": {
+    "mao": "faixas",
+    "mao_ema": 200,
+    "mao_limites_atr": [
+     2,
+     5
+    ],
+    "mao_pct": [
+     75,
+     100,
+     150
+    ]
+   }
   },
   {
    "id": "reddragon",

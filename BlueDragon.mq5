@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v1.11)                                          |
+//| BlueDragon.mq5  (v1.12)                                          |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
@@ -20,6 +20,11 @@
 //|     arrisca InpRiscoCamadaPct (50%) do risco da primeira. Só uma |
 //|     posição por vez corre risco; a outra já tem o stop na entrada|
 //|  7. Lote calculado para perder InpRiscoPct do saldo no stop.     |
+//|  8. NOVO NA 1.12 (mão pela força da tendência): com InpModoMao = |
+//|     Faixas, o risco muda conforme a distância do fechamento até  |
+//|     a EMA200 do mesmo tempo, em ATR, a favor da operação:        |
+//|     abaixo de 2 ATR 75% do risco, de 2 a 5 ATR 100%, acima 150%. |
+//|     Nenhuma entrada é pulada; só muda o tamanho.                 |
 //|                                                                  |
 //| PESQUISA DA 1.11 (tools/pesquisa_bluedragon_111.py)              |
 //|  Ouro 2011-2026 completo: Dukascopy 2011-16, HistData 2017-25,   |
@@ -34,6 +39,15 @@
 //|   2019-2026: 1.0 +46% (queda 21%); 1.11 +67% (queda 16%)         |
 //|  O Testador do MT5 é quem decide. Ainda não compilada.           |
 //+------------------------------------------------------------------+
+// VERSÃO 1.12 (20/12/2026, a partir da 1.11; com InpModoMao = Fixa fica igual à 1.11)
+//  - InpModoMao (padrão Faixas): risco pela força da tendência = (fechamento - EMA InpMaoEMA) / ATR,
+//    no sentido da operação, na vela de sinal. Abaixo de InpMaoLimite1 (2): InpMaoFracaPct (75%) do risco;
+//    até InpMaoLimite2 (5): InpMaoMediaPct (100%); acima: InpMaoFortePct (150%). Com risco 1% = 0,75% / 1% / 1,5%.
+//  - A posição somada continua com InpRiscoCamadaPct (50%) em cima do risco da faixa.
+//  - Registro CSV: mesmas colunas; a entrada ganha "mao <N>% forca <X> ATR" no detalhe.
+//  - Pesquisa (robos/pesquisas/Risco_Tendencia_e_Stop_BD_2026-12-20.md, motor 2011-2026, swap do Testador):
+//    1.11 fixo 1% CAGR 6,3% (queda 22%); faixas 0,75/1/1,5 CAGR 9,4% (queda 24%); faixas 0,5/1/2 CAGR 12,4% (queda 31%).
+//    Em 2015-18 as faixas rendem um pouco menos e em 2019-22 a queda sobe (17% x 11%). Ainda não compilada.
 // VERSÃO 1.11 (17/12/2026, refeita da 1.1 com o histórico completo 2011-2026)
 //  - InpTravaR / InpTravaNivelR (padrão 1,25 / 0,5): segundo degrau do stop depois do zero a zero.
 //  - InpRiscoCamadaPct (padrão 50): a posição somada arrisca metade da primeira.
@@ -55,8 +69,8 @@
 //   - InpAvisoLote: avisa na tela quando o lote calculado fica abaixo do mínimo da corretora.
 //  NÃO levou da 0.11/0.12: stop móvel ligado, filtro EMA200, meta do dia (pioraram no Testador).
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.11"
-#property description "Blue Dragon 1.11: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro e até 2 posições a favor (a 2ª com meio risco)."
+#property version   "1.12"
+#property description "Blue Dragon 1.12: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro, até 2 posições a favor e mão maior quando a tendência está forte."
 
 #include <Trade\Trade.mqh>
 
@@ -65,6 +79,12 @@ enum ENUM_MODO_TAMANHO
    TAM_RISCO_PCT = 0,  // Risco em % do saldo (como a 0.10)
    TAM_ALVO_USD  = 1,  // Alvo em US$ por operação
    TAM_ALVO_PCT  = 2   // Alvo em % do saldo por operação
+};
+
+enum ENUM_MODO_MAO
+{
+   MAO_FIXA   = 0,  // Fixa (como a 1.11)
+   MAO_FAIXAS = 1   // Faixas pela força da tendência (distância da EMA em ATR)
 };
 
 input group "Sinal"
@@ -88,6 +108,15 @@ input double InpTravaR            = 1.25;  // Trava de lucro: quando a vela fech
 input double InpTravaNivelR       = 0.5;   // ... o stop sobe para a entrada + X vezes o risco
 input double InpTrailATR          = 0.0;   // Depois do zero a zero, stop acompanha a X ATR do fechamento (0 = desliga)
 input double InpLoteMaxOrdem      = 5.0;   // Lote máximo por ordem (trava)
+
+input group "Mão pela força da tendência (novo na 1.12)"
+input ENUM_MODO_MAO InpModoMao   = MAO_FAIXAS; // Tamanho: fixo ou em faixas pela força da tendência
+input int    InpMaoEMA            = 200;   // EMA usada para medir a força (mesmo tempo do sinal)
+input double InpMaoLimite1        = 2.0;   // Abaixo desta distância da EMA (em ATR, a favor) = tendência fraca
+input double InpMaoLimite2        = 5.0;   // Acima desta distância = tendência forte (entre os dois = média)
+input double InpMaoFracaPct       = 75.0;  // Risco na tendência fraca, em % do risco normal
+input double InpMaoMediaPct       = 100.0; // Risco na tendência média, em % do risco normal
+input double InpMaoFortePct       = 150.0; // Risco na tendência forte, em % do risco normal
 
 input group "Piramidar (1.1)"
 input int    InpMaxPosicoes       = 2;     // Máximo de posições ao mesmo tempo (1 = como a 1.0)
@@ -122,10 +151,11 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "1.11"
+#define VERSAO "1.12"
 
 CTrade   trade;
 int      hATR = INVALID_HANDLE;
+int      hEMA = INVALID_HANDLE;         // EMA da mão pela força da tendência (1.12)
 ENUM_TIMEFRAMES Tempo = PERIOD_H4;   // tempo realmente usado (InpTempo, ou o do gráfico se InpTempo = Atual)
 bool     pausaManual = false;
 datetime pausaDiaAte = 0;
@@ -178,7 +208,10 @@ int OnInit()
       InpHoraInicio < 0 || InpHoraFim > 24 || InpHoraInicio >= InpHoraFim ||
       InpMaxPosicoes < 1 || InpMaxPosicoes > 5 || InpDiasMax < 0 || InpPerdaSemanalPct < 0 ||
       InpRiscoCamadaPct <= 0 || InpRiscoCamadaPct > 100 || InpTravaR < 0 || InpTravaNivelR < 0 ||
-      (InpTravaR > 0 && InpTravaNivelR >= InpTravaR))
+      (InpTravaR > 0 && InpTravaNivelR >= InpTravaR) ||
+      (InpModoMao == MAO_FAIXAS && (InpMaoEMA < 2 || InpMaoLimite2 < InpMaoLimite1 || InpMaoFracaPct <= 0 ||
+       InpMaoMediaPct <= 0 || InpMaoFortePct <= 0 || InpMaoFracaPct > 300 || InpMaoMediaPct > 300 || InpMaoFortePct > 300 ||
+       InpRiscoPct * MathMax(InpMaoFracaPct, MathMax(InpMaoMediaPct, InpMaoFortePct)) / 100.0 > 5.0)))
    {
       Print("BlueDragon: parâmetros inválidos.");
       return(INIT_PARAMETERS_INCORRECT);
@@ -200,6 +233,15 @@ int OnInit()
    {
       Print("BlueDragon: não consegui criar o ATR.");
       return(INIT_FAILED);
+   }
+   if(InpModoMao == MAO_FAIXAS)
+   {
+      hEMA = iMA(_Symbol, Tempo, InpMaoEMA, 0, MODE_EMA, PRICE_CLOSE);
+      if(hEMA == INVALID_HANDLE)
+      {
+         Print("BlueDragon: não consegui criar a EMA da mão.");
+         return(INIT_FAILED);
+      }
    }
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(20);
@@ -225,6 +267,7 @@ void OnDeinit(const int reason)
 {
    EventKillTimer();
    if(hATR != INVALID_HANDLE) IndicatorRelease(hATR);
+   if(hEMA != INVALID_HANDLE) IndicatorRelease(hEMA);
    ObjectsDeleteAll(0, PFX);
    ChartRedraw();
 }
@@ -625,6 +668,14 @@ void TentarEntrar(int lado, double atr, int camada)
       return;
    }
    double fator = (camada > 1) ? InpRiscoCamadaPct / 100.0 : 1.0;   // posição somada arrisca menos
+   double forca = 0.0;
+   double mao = MaoPct(lado, atr, forca);                              // 1.12: mão pela força da tendência
+   if(mao <= 0)
+   {
+      Registrar("sem_entrada", lado, 0, 0, "EMA da mão sem dados");
+      return;
+   }
+   fator *= mao / 100.0;
    double lote = AjustarLote(LotePeloRisco(dist) * fator);
    double maxV = MathMin(SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX), InpLoteMaxOrdem);
    if(lote > maxV) lote = AjustarLote(maxV);
@@ -662,10 +713,26 @@ void TentarEntrar(int lado, double atr, int camada)
       Registrar("entrada", lado, lote, trade.ResultPrice(),
                 StringFormat("stop %s alvo %s risco %.2f", DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), dist) +
                 "; camada " + (string)camada + "/" + (string)maxPos + (camada > 1 ? StringFormat(" risco %.0f%%", InpRiscoCamadaPct) : "") + "; comissao " + DoubleToString(comissao, 2) +
+                (InpModoMao == MAO_FAIXAS ? StringFormat("; mao %.0f%% forca %.2f ATR", mao, forca) : "") +
                 "; pos " + (string)posId);
       if(camada > 1 && InpJuntarStops) JuntarStops(lado == 0 ? 1 : -1, NormalizeDouble(sl, _Digits), posId);
    }
    else Registrar("recusada", lado, lote, 0, trade.ResultRetcodeDescription());
+}
+
+// Mão da 1.12: % do risco normal conforme a força da tendência na última vela fechada.
+// forca = (fechamento - EMA) / ATR, positivo a favor da operação. Devolve 0 se a EMA não tiver dados.
+double MaoPct(int lado, double atr, double &forca)
+{
+   forca = 0.0;
+   if(InpModoMao != MAO_FAIXAS) return(100.0);
+   double ema = Buffer(hEMA, 1);
+   double c = FechamentoAnterior();
+   if(ema <= 0 || c <= 0 || atr <= 0) return(0.0);
+   forca = (c - ema) / atr * (lado == 0 ? 1.0 : -1.0);
+   if(forca < InpMaoLimite1) return(InpMaoFracaPct);
+   if(forca < InpMaoLimite2) return(InpMaoMediaPct);
+   return(InpMaoFortePct);
 }
 
 // Sobe (compra) ou desce (venda) o stop das posições antigas do mesmo lado até o stop da posição nova
@@ -1003,6 +1070,9 @@ void AtualizarPainel()
    string stops = (n == 0) ? "" : (noStop >= 0 ? StringFormat("  |  Se todos os stops baterem: trava %+.2f", noStop)
                                               : StringFormat("  |  Se todos os stops baterem: %+.2f", noStop));
    string rcam = (maxPos > 1 && InpRiscoCamadaPct < 100) ? StringFormat(" (somada: %.0f%%)", InpRiscoCamadaPct) : "";
+   if(InpModoMao == MAO_FAIXAS)
+      rcam += StringFormat("  |  Mão: %.0f/%.0f/%.0f%% (EMA%d, %.1f e %.1f ATR)", InpMaoFracaPct, InpMaoMediaPct, InpMaoFortePct,
+                           InpMaoEMA, InpMaoLimite1, InpMaoLimite2);
    Rotulo(PFX + "l5", x, y + 80, StringFormat("Risco por operação: %.2f%% = %.2f %s", saldo > 0 ? rd / saldo * 100.0 : InpRiscoPct, rd, moeda) + rcam + stops,
           noStop < 0 ? clrKhaki : clrSilver);
    Rotulo(PFX + "l6", x, y + 96, StringFormat("Saldo %.2f  Patrimônio %.2f  Spread %d pts  ATR %s",

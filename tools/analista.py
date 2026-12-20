@@ -112,10 +112,12 @@ def montar_ops(R):
         if r['ev'] == 'entrada':
             m = re.search(r'stop\s+([\d.]+)\s+alvo\s+([\d.]+)\s+risco\s+([\d.]+)', r['det'], re.I)
             cm = re.search(r'camada\s+(\d+)', r['det'], re.I)
+            mo = re.search(r'mao\s+([\d.]+)%', r['det'], re.I)   # Blue Dragon 1.12: risco da faixa em % do normal
             cur = dict(t=r['t'], d=-1 if r['lado'] == 'venda' else 1, lote=r['lote'], e=r['preco'], saldo=r['saldo'],
                        sl=float(m.group(1)) if m else float('nan'), tp=float(m.group(2)) if m else float('nan'),
                        risco=float(m.group(3)) if m else float('nan'), stops=[], t1=None, pos=pid,
-                       camada=int(cm.group(1)) if cm else 1, com_in=_val(r['det'], 'comissao'))
+                       camada=int(cm.group(1)) if cm else 1, mao=float(mo.group(1)) if mo else 100.0,
+                       com_in=_val(r['det'], 'comissao'))
             ops.append(cur); abertas.append(cur)
             if pid: por_pos[pid] = cur
         elif r['ev'] in ('stop', 'fechou'):
@@ -233,9 +235,10 @@ def conferir(o, B):
         c['zero'] = ('?', 'sem preços para conferir')
     if o['risco_usd'] == o['risco_usd'] and o['saldo'] > 0:
         rp = o['risco_usd'] / o['saldo'] * 100
-        alvo = REGRA['risco'] * 100 * (REGRA.get('risco_cam', 1.0) if o.get('camada', 1) > 1 else 1.0)
+        alvo = REGRA['risco'] * 100 * (REGRA.get('risco_cam', 1.0) if o.get('camada', 1) > 1 else 1.0) * o.get('mao', 100.0) / 100
         c['lote'] = ('ok' if abs(rp - alvo) <= 0.3 * alvo else 'erro', '%.2f%% do saldo no stop' % rp +
-                     (' (posição somada: %.2f%%)' % alvo if o.get('camada', 1) > 1 else ''))
+                     (' (esperado %.2f%%%s)' % (alvo, ', mão %.0f%%' % o['mao'] if o.get('mao', 100.0) != 100.0 else '')
+                      if o.get('camada', 1) > 1 or o.get('mao', 100.0) != 100.0 else ''))
     else:
         c['lote'] = ('?', 'sem dados')
     if j >= 0:

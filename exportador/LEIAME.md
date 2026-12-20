@@ -1,5 +1,7 @@
 # Exportador diário do MT5 para a Mesa (v1.00)
 
+> **Usa Mac?** Este script é só para Windows. No Mac, use o robô `ExportadorMesa.mq5` e o `mac/instalar_mac.sh` (manual em `mac/LEIAME_Mac.md`).
+
 Um script Python que roda sozinho no seu Windows uma vez por dia. Ele lê do MetaTrader 5:
 
 - velas **H4 e D1 de todos os ativos** da corretora;

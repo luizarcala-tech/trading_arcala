@@ -214,3 +214,13 @@ Aprovar só se for melhor que a 1.11 nas duas metades (2017-21 e 2022-26), PF >=
 
 ### Resultado no MT5: 1.12 Teste0_Igual111 (20/12/2026)
 H4, 01/01/2017 a 15/12/2026, US$50 mil, 2% de ticks reais, mão fixa: +US$30,8 mil (+61,6%, CAGR ~4,9%/ano), PF 1,166, queda do saldo 21,2% (patrimônio 22,9%), 721 posições. As 721 entradas são as mesmas da 1.11 (diferença total -0,4R, arredondamento do lote): o código da 1.12 com a mão fixa repete a 1.11. Os próximos testes usam o mesmo depósito de US$50 mil para comparar com este.
+
+### Resultado no MT5: 1.12 Teste1_FaixasB (20/12/2026)
+H4, 2017 a 15/12/2026, US$50 mil, 2% de ticks reais, as mesmas 721 posições: **+US$46,1 mil (+92,3%, CAGR 6,8%/ano), PF 1,231, queda do saldo 29,5% (patrimônio 31,1%).** Teste0 (= 1.11): +61,6% (4,9%/ano), PF 1,166, queda 21,2%.
+
+| Metade | 1.11 (Teste0) | Faixas B |
+|---|---|---|
+| 2017-2021 | +US$9,5 mil (+19,1%), PF 1,11 | +US$12,6 mil (+25,1%), PF 1,14 |
+| 2022-2026 | +US$21,3 mil (+35,7%), PF 1,22 | +US$33,6 mil (+53,7%), PF 1,31 |
+
+Melhor nas duas metades e PF >= 1,2 no total, mas a queda sobe 8 pontos; lucro/queda 3,1 contra 2,9 (quase o mesmo). Anos: 2021 -4,6 mil (x -2,1) e 2022 -7,7 mil (x -4,4) pioram; 2017 e 2018 menores. Antes de aprovar falta o controle `Teste2_Fixo125` (mesmo risco médio maior, sem faixas).

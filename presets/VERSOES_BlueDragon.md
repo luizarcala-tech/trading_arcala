@@ -211,3 +211,6 @@ Nas 721 posições reais do Testador da 1.11 (pesando cada uma pela faixa, 2017-
 4. `Teste3_FaixasF` (agressivo) e, opcional, `Teste4_FaixasD`.
 
 Aprovar só se for melhor que a 1.11 nas duas metades (2017-21 e 2022-26), PF >= 1,2, queda aceitável e melhor que o controle fixo 1,25% com queda parecida. Comparar também o CAGR.
+
+### Resultado no MT5: 1.12 Teste0_Igual111 (20/12/2026)
+H4, 01/01/2017 a 15/12/2026, US$50 mil, 2% de ticks reais, mão fixa: +US$30,8 mil (+61,6%, CAGR ~4,9%/ano), PF 1,166, queda do saldo 21,2% (patrimônio 22,9%), 721 posições. As 721 entradas são as mesmas da 1.11 (diferença total -0,4R, arredondamento do lote): o código da 1.12 com a mão fixa repete a 1.11. Os próximos testes usam o mesmo depósito de US$50 mil para comparar com este.

@@ -224,3 +224,16 @@ H4, 2017 a 15/12/2026, US$50 mil, 2% de ticks reais, as mesmas 721 posições: *
 | 2022-2026 | +US$21,3 mil (+35,7%), PF 1,22 | +US$33,6 mil (+53,7%), PF 1,31 |
 
 Melhor nas duas metades e PF >= 1,2 no total, mas a queda sobe 8 pontos; lucro/queda 3,1 contra 2,9 (quase o mesmo). Anos: 2021 -4,6 mil (x -2,1) e 2022 -7,7 mil (x -4,4) pioram; 2017 e 2018 menores. Antes de aprovar falta o controle `Teste2_Fixo125` (mesmo risco médio maior, sem faixas).
+
+### Resultado no MT5: 1.12 Teste2_Fixo125, controle (20/12/2026)
+Mesmas condições, risco fixo 1,25%: +US$38,9 mil (+77,8%, CAGR 6,0%/ano), PF 1,161, queda 26,2% (patrimônio 28,1%). 2017-21 +US$11,7 mil (+23,3%), PF 1,10; 2022-26 +US$27,2 mil (+44,2%), PF 1,21.
+
+| | 1.11 (1%) | Fixo 1,25% | Faixas B |
+|---|---|---|---|
+| Total / CAGR | +61,6% / 4,9% | +77,8% / 6,0% | +92,3% / 6,8% |
+| Queda do saldo | 21,2% | 26,2% | 29,5% |
+| Lucro / queda | 2,9 | 3,0 | 3,1 |
+| PF total | 1,166 | 1,161 | 1,231 |
+| PF 2017-21 / 2022-26 | 1,11 / 1,22 | 1,10 / 1,21 | 1,14 / 1,31 |
+
+As faixas B ganham do controle nas duas metades e no PF (com risco fixo o PF não muda; com as faixas sobe nas duas metades): o tamanho maior cai mais nas operações boas. A vantagem por unidade de queda é pequena (3,1 x 3,0). Cuidado: a ideia das faixas saiu da análise de operações que incluem este período.

@@ -237,3 +237,15 @@ Mesmas condições, risco fixo 1,25%: +US$38,9 mil (+77,8%, CAGR 6,0%/ano), PF 1
 | PF 2017-21 / 2022-26 | 1,11 / 1,22 | 1,10 / 1,21 | 1,14 / 1,31 |
 
 As faixas B ganham do controle nas duas metades e no PF (com risco fixo o PF não muda; com as faixas sobe nas duas metades): o tamanho maior cai mais nas operações boas. A vantagem por unidade de queda é pequena (3,1 x 3,0). Cuidado: a ideia das faixas saiu da análise de operações que incluem este período.
+
+### Resultado no MT5: 1.12 Teste3_FaixasF (20/12/2026)
+Mão 50% / 100% / 200%, US$50 mil: **+US$64,4 mil (+128,7%, CAGR 8,7%/ano), PF 1,298, queda do saldo 37,0% (patrimônio 39,0%).** 2017-21 +US$15,8 mil (+31,5%), PF 1,17; 2022-26 +US$48,6 mil (+73,9%), PF 1,39. Anos: 2017 -1,3 mil, 2021 -7,2 mil, 2022 -11,3 mil.
+
+| | 1.11 | Fixo 1,25% | Faixas B | Faixas F |
+|---|---|---|---|---|
+| CAGR | 4,9% | 6,0% | 6,8% | 8,7% |
+| Queda | 21,2% | 26,2% | 29,5% | 37,0% |
+| Lucro / queda | 2,9 | 3,0 | 3,1 | 3,5 |
+| PF 2017-21 / 2022-26 | 1,11 / 1,22 | 1,10 / 1,21 | 1,14 / 1,31 | 1,17 / 1,39 |
+
+Quanto mais forte a faixa, maior o PF nas duas metades. A queda de 37% é alta demais com risco 1%. Preset novo `Teste5_FaixasF075`: a F com risco base 0,75% (0,375% / 0,75% / 1,5%), para ver a eficiência da F com queda perto da B.

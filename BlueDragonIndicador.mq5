@@ -1,5 +1,7 @@
 //+------------------------------------------------------------------+
-//| BlueDragonIndicador.mq5  (v1.01, 21/12/2026)                     |
+//| BlueDragonIndicador.mq5  (v1.02, 21/12/2026)                     |
+//| 1.02: áreas de FVG (vazio de 3 velas): abertas coloridas, as já |
+//|       preenchidas em cinza; FVG aberto mais perto no quadro.     |
 //| 1.01: o texto vai num quadro com fundo (antes ficava por cima    |
 //|       das velas); canto, letra e cores nos parâmetros.           |
 //| Indicador do método Blue Dragon para puxar no gráfico (só mostra,|
@@ -18,8 +20,8 @@
 //| tem 2 posições, a aberta é do outro lado ou ainda corre risco.   |
 //+------------------------------------------------------------------+
 #property copyright   "Mesa de pesquisa de trading"
-#property version     "1.01"
-#property description "Blue Dragon Indicador 1.01: canal de 20 velas, EMA200, setas de entrada, stop/alvo e mão da 1.12. Só mostra, não opera."
+#property version     "1.02"
+#property description "Blue Dragon Indicador 1.02: canal de 20 velas, EMA200, setas de entrada, stop/alvo, mão da 1.12 e áreas de FVG. Só mostra, não opera."
 #property indicator_chart_window
 #property indicator_buffers 6
 #property indicator_plots   5
@@ -72,8 +74,16 @@ input ENUM_BASE_CORNER InpCanto = CORNER_LEFT_UPPER;  // Canto do quadro
 input int    InpFonte        = 9;     // Tamanho da letra do quadro
 input color  InpCorFundo     = C'20,20,30'; // Cor do fundo do quadro
 input color  InpCorTexto     = clrWhite;   // Cor do texto do quadro
+input bool   InpFVG          = true;  // Desenhar as áreas de FVG (vazio entre a vela 1 e a vela 3)
+input int    InpFVGVelas     = 300;   // Procurar FVG nas últimas N velas
+input double InpFVGMinATR    = 0.25;  // Tamanho mínimo do FVG, em ATR (0 = todos)
+input bool   InpFVGPreenchidos = true; // Mostrar também os FVG já preenchidos (em cinza)
+input color  InpCorFVGAlta   = C'0,85,60';   // FVG de alta aberto
+input color  InpCorFVGBaixa  = C'110,30,40'; // FVG de baixa aberto
+input color  InpCorFVGFeito  = C'50,50,60';  // FVG já preenchido
 
 #define PFX "BDI_"
+string fvgTxt = "";
 
 double bufSup[], bufInf[], bufEMA[], bufCompra[], bufVenda[], bufATR[];
 int hATR = INVALID_HANDLE, hEMA = INVALID_HANDLE;
@@ -103,7 +113,7 @@ int OnInit()
       Print("BlueDragonIndicador: não consegui criar o ATR ou a EMA.");
       return(INIT_FAILED);
    }
-   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.01 (" + (string)InpCanal + ")");
+   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.02 (" + (string)InpCanal + ")");
    IndicatorSetInteger(INDICATOR_DIGITS, _Digits);
    return(INIT_SUCCEEDED);
 }
@@ -167,6 +177,8 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
       if(s > 0) bufCompra[i] = open[i]; else bufVenda[i] = open[i];
    }
 
+   static datetime ultimaFVG = 0;
+   if(InpFVG && time[rates_total - 1] != ultimaFVG) { FVG(rates_total, time, high, low); ultimaFVG = time[rates_total - 1]; }
    if(InpTexto) Texto(rates_total, time, close);
    return rates_total;
 }
@@ -174,7 +186,7 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
 void Texto(int n, const datetime &time[], const double &close[])
 {
    int L = n - 2;                               // última vela fechada
-   string t = "Blue Dragon Indicador 1.01";
+   string t = "Blue Dragon Indicador 1.02";
    if(_Period != PERIOD_H4) t += "   (ATENÇÃO: o robô usa H4; este gráfico está em " + EnumToString(_Period) + ")";
    t += "\nÚltima vela fechada: " + TimeToString(time[L], TIME_DATE | TIME_MINUTES) + "  fechamento " + Px(close[L]);
    // último sinal (vela fechada fora do canal), procurando para trás
@@ -201,6 +213,7 @@ void Texto(int n, const datetime &time[], const double &close[])
                            f, InpMaoEMA, m, InpRiscoPct * m / 100.0, InpRiscoPct);
       }
    }
+   if(InpFVG) t += fvgTxt;
    t += "\nPara comprar: fechar acima de " + Px(bufSup[n - 1]) + "   Para vender: fechar abaixo de " + Px(bufInf[n - 1]);
    t += "\nSetas = sinal puro; o robô pode não abrir (2 posições, lado contrário ou posição ainda no risco).";
    Quadro(t);
@@ -246,5 +259,49 @@ void Quadro(string t)
       ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
    }
+   ChartRedraw();
+}
+
+// FVG (fair value gap) de 3 velas, só velas fechadas:
+//  alta: mínima da vela 3 acima da máxima da vela 1 -> área entre as duas;
+//  baixa: máxima da vela 3 abaixo da mínima da vela 1.
+// Preenchido = o preço voltou e atravessou a área inteira. Aberto = ainda não.
+void FVG(int n, const datetime &time[], const double &high[], const double &low[])
+{
+   ObjectsDeleteAll(0, PFX + "fvg");
+   int ini = MathMax(2, n - 1 - InpFVGVelas), cont = 0;
+   double px = iClose(_Symbol, _Period, 0), altaTop = 0, altaBase = 0, baixaTop = 0, baixaBase = 0;
+   datetime fim = time[n - 1] + PeriodSeconds() * 3;
+   for(int i = ini; i <= n - 2; i++)
+   {
+      for(int lado = 1; lado >= -1; lado -= 2)
+      {
+         double top, base;
+         if(lado > 0) { if(low[i] <= high[i - 2]) continue; top = low[i]; base = high[i - 2]; }
+         else         { if(high[i] >= low[i - 2]) continue; top = low[i - 2]; base = high[i]; }
+         double atr = bufATR[i];
+         if(InpFVGMinATR > 0 && (atr <= 0 || atr == EMPTY_VALUE || top - base < InpFVGMinATR * atr)) continue;
+         int k = i + 1; bool feito = false;
+         for(; k < n; k++)
+            if((lado > 0 && low[k] <= base) || (lado < 0 && high[k] >= top)) { feito = true; break; }
+         if(feito && !InpFVGPreenchidos) continue;
+         string nm = PFX + "fvg" + (string)(cont++);
+         ObjectCreate(0, nm, OBJ_RECTANGLE, 0, time[i - 2], top, feito ? time[k] : fim, base);
+         ObjectSetInteger(0, nm, OBJPROP_COLOR, feito ? InpCorFVGFeito : (lado > 0 ? InpCorFVGAlta : InpCorFVGBaixa));
+         ObjectSetInteger(0, nm, OBJPROP_FILL, true);
+         ObjectSetInteger(0, nm, OBJPROP_BACK, true);
+         ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
+         ObjectSetString(0, nm, OBJPROP_TOOLTIP, StringFormat("FVG de %s %s (%s a %s)%s", lado > 0 ? "alta" : "baixa",
+                         TimeToString(time[i - 1], TIME_DATE | TIME_MINUTES), Px(base), Px(top), feito ? ", já preenchido" : ", aberto"));
+         if(!feito)
+         {  // o aberto mais perto do preço: de alta abaixo do preço, de baixa acima
+            if(lado > 0 && top <= px && top > altaTop) { altaTop = top; altaBase = base; }
+            if(lado < 0 && base >= px && (baixaBase == 0 || base < baixaBase)) { baixaBase = base; baixaTop = top; }
+         }
+      }
+   }
+   fvgTxt = "\nFVG aberto mais perto:  de alta (abaixo) " + (altaTop > 0 ? Px(altaBase) + "-" + Px(altaTop) : "nenhum") +
+            "   de baixa (acima) " + (baixaBase > 0 ? Px(baixaBase) + "-" + Px(baixaTop) : "nenhum");
    ChartRedraw();
 }

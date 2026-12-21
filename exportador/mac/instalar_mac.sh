@@ -1,5 +1,5 @@
 #!/bin/bash
-# Exportador da Mesa no Mac (v1.00, 20/12/2026): copia a pasta MesaTrading do MT5 para o Google Drive a cada hora.
+# Exportador da Mesa no Mac (v1.01, 21/12/2026): copia a pasta MesaTrading do MT5 para o Google Drive a cada 15 minutos.
 # O robô ExportadorMesa.mq5 (dentro do MT5) grava os arquivos; este script só COPIA para o Drive (o MT5 do Mac
 # guarda a pasta escondida dentro de ~/Library, onde o Google Drive não chega sozinho).
 # Uso:  bash instalar_mac.sh                 (acha as pastas sozinho)
@@ -39,7 +39,7 @@ fi
 DESTINO="$DRIVE/MesaTrading"
 mkdir -p "$DESTINO" || { echo "Não consegui criar $DESTINO"; exit 1; }
 
-# 3) script de cópia + tarefa do macOS (launchd) a cada hora e ao ligar o Mac
+# 3) script de cópia + tarefa do macOS (launchd) a cada 15 minutos e ao ligar o Mac
 mkdir -p "$BASE" "$HOME/Library/LaunchAgents"
 cat > "$BASE/sincronizar.sh" <<EOS
 #!/bin/bash
@@ -56,7 +56,7 @@ cat > "$PLIST" <<EOP
 <dict>
   <key>Label</key><string>$ROTULO</string>
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$BASE/sincronizar.sh</string></array>
-  <key>StartInterval</key><integer>3600</integer>
+  <key>StartInterval</key><integer>900</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardErrorPath</key><string>$BASE/erros.log</string>
 </dict>
@@ -70,5 +70,8 @@ echo ""
 echo "Pronto."
 echo "  Origem (MT5):  $ORIGEM"
 echo "  Destino (Drive): $DESTINO"
-echo "  Cópia a cada hora; registro em: $BASE/sincronizar.log"
+echo "  Cópia a cada 15 minutos; registro em: $BASE/sincronizar.log"
+echo "  Arquivos dos robôs e da conta que achei no MT5:"
+(cd "$ORIGEM" && find . -maxdepth 2 -type f -name '*.csv' | sed 's|^\./|    |')
+[ -n "$(find "$ORIGEM" -maxdepth 2 -type f -name '*.csv' | head -1)" ] || echo "    NENHUM ainda. Ligue o Blue Dragon num gráfico do MT5 (ele grava o CSV ao iniciar)."
 tail -1 "$BASE/sincronizar.log" 2>/dev/null

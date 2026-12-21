@@ -1,9 +1,9 @@
-# Exportador da Mesa no Mac (v1.00, 20/12/2026)
+# Exportador da Mesa no Mac (v1.01, 21/12/2026)
 
 O exportador em Python (`exportar_diario.py`) **não roda no Mac**: a biblioteca `MetaTrader5` do Python só existe para Windows (no PyPI só há pacote `win_amd64`). No Mac a mesma tarefa fica dividida em duas partes:
 
 1. **`ExportadorMesa.mq5`**: um robô (EA) que roda **dentro do MT5**. Ele só lê dados (velas, operações, posições e saldo) e grava os arquivos na pasta `MesaTrading` do MT5, com os mesmos nomes e colunas do exportador do Windows. **Não abre, não muda e não fecha ordens**, e não precisa do botão Algo Trading ligado.
-2. **`instalar_mac.sh`**: um script que cria uma tarefa do macOS para copiar essa pasta para o **Google Drive a cada hora**. O MT5 do Mac guarda a pasta escondida dentro de `~/Library`, onde o Google Drive não chega sozinho.
+2. **`instalar_mac.sh`**: um script que cria uma tarefa do macOS para copiar essa pasta para o **Google Drive a cada 15 minutos**. O MT5 do Mac guarda a pasta escondida dentro de `~/Library`, onde o Google Drive não chega sozinho.
 
 Os CSV dos robôs (por exemplo `BlueDragon_<conta>.csv`) ficam na mesma pasta, então também vão para o Drive. É de lá que o analista de sábado lê.
 
@@ -39,7 +39,7 @@ Vá em **Ferramentas → Opções → Gráficos**, ponha **"Máx. de barras no g
    cd ~/Downloads/Exportador_MT5_Mac_v1.00
    bash instalar_mac.sh
    ```
-3. Ele mostra a pasta de origem (MT5) e a de destino (`Meu Drive/MesaTrading`) e faz a primeira cópia na hora. Depois, copia sozinho **a cada hora** e sempre que o Mac liga.
+3. Ele mostra a pasta de origem (MT5) e a de destino (`Meu Drive/MesaTrading`) e faz a primeira cópia na hora. Depois, copia sozinho **a cada 15 minutos** e sempre que o Mac liga.
 4. Se você tem mais de uma conta no Google Drive, passe a pasta certa:
    `bash instalar_mac.sh "/Users/SEU_USUARIO/Library/CloudStorage/GoogleDrive-SEU_EMAIL/Meu Drive"`
 

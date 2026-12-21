@@ -290,6 +290,12 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
   <div id="rbLista" class="scroll"></div>
 </section>
 <section class="w">
+  <h2>Google Drive</h2>
+  <p class="mut sm">A Mesa lê da sua pasta <code>MesaTrading</code> o diário dos robôs (<code>BlueDragon_CONTA.csv</code>) e, se o ExportadorMesa estiver ligado no MT5, as posições fechadas (<code>posicoes_CONTA.csv</code>). Lê ao abrir a Mesa e a cada 15 minutos com ela aberta. Só lê: não muda nada no Drive. Os dados ficam neste navegador.</p>
+  <div class="row"><button id="drvGo" type="button" hidden>Sincronizar agora</button></div>
+  <p class="sm" id="drvMsg">Verificando se esta versão da Mesa alcança o Drive…</p>
+</section>
+<section class="w">
   <h2>Resultados por robô</h2>
   <p class="mut sm">Envie o Excel de resultados: o relatório da conta do MT5 (Histórico, botão direito, Relatório, Excel), o relatório do Testador ou a sua planilha com uma coluna que diz o robô (Robô, Expert, Comentário ou Mágico) e uma com o resultado (Lucro). O robô é reconhecido pelo nome ou pelo número mágico do cadastro. Fica só neste navegador e nunca vai para o GitHub.</p>
   <div class="row"><label class="f">Excel ou CSV<input type="file" id="rbF" accept=".xlsx,.csv,.txt"></label> <button id="rbClr" type="button">Apagar resultados</button></div>
@@ -307,7 +313,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 </section>
 <section class="w">
   <h2>Diário do robô</h2>
-  <p class="mut sm">Na demo, cada robô grava suas ações em <code>NOMEDOROBO_NUMERODACONTA.csv</code> (por exemplo <code>BlueDragon_123456.csv</code>), dentro de <code>%APPDATA%\MetaQuotes\Terminal\Common\Files\MesaTrading</code>. Envie esse arquivo aqui: o robô é reconhecido pelo nome do arquivo. Ele fica só neste navegador e nunca vai para o GitHub.</p>
+  <p class="mut sm">Na demo, cada robô grava suas ações em <code>NOMEDOROBO_NUMERODACONTA.csv</code> (por exemplo <code>BlueDragon_123456.csv</code>), dentro de <code>%APPDATA%\MetaQuotes\Terminal\Common\Files\MesaTrading</code>. No Mac e na versão da Mesa dentro do Claude, ele entra sozinho pelo Google Drive (seção acima). Se preferir, envie o arquivo aqui: o robô é reconhecido pelo nome do arquivo. Ele fica só neste navegador e nunca vai para o GitHub.</p>
   <div class="row"><label class="f">Robô<select id="bdSel"></select></label> <label class="f">Arquivo do robô (CSV)<input type="file" id="bdF" accept=".csv,.txt,text/csv,text/plain"></label> <button id="bdClr" type="button">Apagar diário do robô</button></div>
   <p class="sm" id="bdMsg"></p>
   <div id="bdRes"></div>
@@ -1130,7 +1136,7 @@ function rbPlan(R){const RC=['robo','robos','expert','ea','estrategia','comentar
   const it0=f(['abertura','horarioabertura','entrada','data','horario','time','opentime']),it1=f(['fechamento','horariofechamento','saida','closetime'])>=0?f(['fechamento','horariofechamento','saida','closetime']):f(['horario','time'],1),
    isw=f(['swap']),icm=f(['comissao','commission']),il2=f(['tipo','lado','type','direcao']),iv=f(['volume','lote','lots']),ip=f(['preco','price','precoentrada']),isl=f(['sl','stop','stoploss']),ia=f(['ativo','symbol','simbolo']),mg=['magico','magic'].includes(n[ir]),ops=[];
   for(const r of R.slice(i+1)){if(!r)continue;const lu=rbNum(g(r,il));if(!isFinite(lu))continue;const nm=String(g(r,ir)==null?'':g(r,ir)).trim(),ld=String(g(r,il2)||'').toLowerCase();
-   ops.push({t0:rbData(g(r,it0)),t1:rbData(g(r,it1)),ativo:String(g(r,ia)||''),lado:/^(sell|ven)/.test(ld)?'venda':'compra',vol:rbNum(g(r,iv)),p0:rbNum(g(r,ip)),sl:rbNum(g(r,isl)),lucro:lu,swap:rbNum(g(r,isw)),com:rbNum(g(r,icm)),coment:nm,magic:mg?rbNum(nm):NaN})}
+   ops.push({t0:rbData(g(r,it0)),t1:rbData(g(r,it1)),ativo:String(g(r,ia)||''),lado:/^(sell|ven)/.test(ld)?'venda':'compra',vol:rbNum(g(r,iv)),p0:rbNum(g(r,ip)),sl:rbNum(g(r,isl)),lucro:lu,swap:rbNum(g(r,isw)),com:rbNum(g(r,icm)),coment:nm,magic:mg?rbNum(nm):rbNum(g(r,f(['magico','magic'])))})}
   return ops}return null}
 function rbResultados(){let J=null;try{J=JSON.parse(localStorage.getItem('mesa.res')||'null')}catch(e){}
  if(!J||!J.ops||!J.ops.length){$('rbRes').innerHTML='<p class="mut">Nenhum Excel de resultados carregado ainda.</p>';$('rbMsg').textContent='';S.rbTxt='';return}
@@ -1222,6 +1228,47 @@ $('bdF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(t=>{try{bdP
 $('bdClr').onclick=()=>{try{localStorage.removeItem(rbKey(S.bdId))}catch(e){}$('bdMsg').textContent='Diário deste robô apagado deste navegador.';robo();tabs()};
 $('bdSel').onchange=e=>{S.bdId=e.target.value;robo()};
 $('rbF').onchange=e=>{const f=e.target.files[0];if(f)rbLerArquivo(f).then(ops=>{if(!ops.length)throw new Error('não achei operações. Preciso de uma coluna com o robô (Robô, Expert, Comentário ou Mágico) e uma com o resultado (Lucro).');localStorage.setItem('mesa.res',JSON.stringify({nome:f.name,ops}));rbResultados();tabs()}).catch(err=>{$('rbMsg').textContent='Não consegui ler: '+err.message});e.target.value=''};
+/* ---------- GOOGLE DRIVE (só na versão dentro do Claude) ---------- */
+const DRV={mcp:null,busy:false};
+const drvGet=()=>{try{return JSON.parse(localStorage.getItem('mesa.drive')||'{}')}catch(e){return{}}};
+function drvJson(r){let p=r&&r.payload;if(p===undefined){const b=((r&&r.result&&r.result.content)||(r&&r.content)||[]).find(x=>x.type==='text');p=b&&b.text}
+ if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}return p}
+async function drvTexto(id){const r=await DRV.mcp.callTool('Google Drive','download_file_content',{fileId:id}),p=drvJson(r);
+ let b64=p&&p.content;if(!b64){const bl=((r&&r.result&&r.result.content)||(r&&r.content)||[]).find(x=>x.resource&&x.resource.blob);b64=bl&&bl.resource.blob}
+ if(!b64)throw new Error('o Drive respondeu num formato que a Mesa não conhece');
+ return readTxt(new Blob([Uint8Array.from(atob(String(b64).replace(/\s/g,'')),c=>c.charCodeAt(0))]))}
+const drvContem=(novo,velho)=>{const n=new Set(novo.trim().split(/\r?\n/));return velho.trim().split(/\r?\n/).every(l=>n.has(l))};
+function drvErro(e){const c=e&&e.code;if(c==='needs_reauth')return'O login do Google Drive no Claude venceu. Reconecte em Configurações, Conectores, e clique em Sincronizar agora.';
+ if(c==='server_not_connected'||c==='selection_required')return'O conector Google Drive não está ligado na sua conta do Claude. Ligue em Configurações, Conectores, e recarregue a Mesa.';
+ if(c==='consent_required'||c==='permission_denied'||c==='user_denied')return'A Mesa não tem permissão para ler o Drive. Clique em Sincronizar agora e autorize.';
+ return'Não consegui ler o Drive agora: '+((e&&(e.message||e.code))||'erro desconhecido')+'.'}
+async function drvSync(manual){if(!DRV.mcp||DRV.busy)return;DRV.busy=true;$('drvGo').disabled=true;const msg=[];if(manual)$('drvMsg').textContent='Lendo o Drive…';
+ try{const robos=ROBOS.filter(r=>r.csv),q=[...robos.map(r=>r.csv),'posicoes_'].map(x=>`title contains '${String(x).replace(/['\\]/g,'')}'`).join(' or ');
+  const res=drvJson(await DRV.mcp.callTool('Google Drive','search_files',{query:q,pageSize:100,excludeContentSnippets:true}));
+  if(!res||typeof res!=='object')throw new Error('resposta inesperada da busca');
+  const files=(res.files||[]).slice().sort((a,b)=>String(b.modifiedTime).localeCompare(String(a.modifiedTime))),visto=drvGet();let mudou=0;
+  const quando=f=>new Date(f.modifiedTime).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  for(const r of robos){const pre=String(r.csv).replace(/[^\w-]/g,''),f=files.find(x=>new RegExp('^'+pre+'\\d+\\.csv$','i').test(x.title));if(!f)continue;
+   const key=rbKey(r.id),velho=localStorage.getItem(key)||'';
+   if(velho&&visto[key]===f.id+f.modifiedTime&&!manual){msg.push(`${f.title}: sem mudança (arquivo de ${quando(f)})`);continue}
+   const t=await drvTexto(f.id);bdParse(t);
+   if(velho&&!manual&&!visto[key]&&!drvContem(t,velho)){msg.push(`${f.title}: não troquei o diário que você carregou à mão. Clique em Sincronizar agora para trocar.`);continue}
+   localStorage.setItem(key,t);visto[key]=f.id+f.modifiedTime;mudou++;msg.push(`${f.title}: diário atualizado (arquivo de ${quando(f)})`)}
+  const f=files.find(x=>/^posicoes_\d+\.csv$/i.test(x.title));
+  if(f){let J=null;try{J=JSON.parse(localStorage.getItem('mesa.res')||'null')}catch(e){}
+   if(J&&!/\(Drive\)$/.test(J.nome)&&!manual)msg.push(`${f.title}: mantive o Excel que você carregou à mão. Clique em Sincronizar agora para trocar.`);
+   else{const t=await drvTexto(f.id),ops=rbOps([t.trim().split(/\r?\n/).map(l=>l.split('\t'))]);
+    if(ops.length){localStorage.setItem('mesa.res',JSON.stringify({nome:f.title+' (Drive)',ops}));mudou++;msg.push(`${f.title}: ${ops.length} ${ops.length===1?'posição fechada':'posições fechadas'} (arquivo de ${quando(f)})`)}else msg.push(`${f.title}: ainda sem posições fechadas`)}}
+  localStorage.setItem('mesa.drive',JSON.stringify(visto));
+  if(!msg.length)msg.push('Não achei arquivos dos robôs no seu Drive. Confira se o instalar_mac.sh rodou e se o robô está ligado no MT5.');
+  $('drvMsg').textContent=`Conferido às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}. ${msg.join(' · ')}`;
+  if(mudou){if(S.view==='robo')robo();tabs()}}
+ catch(e){$('drvMsg').textContent=drvErro(e)}
+ finally{DRV.busy=false;$('drvGo').disabled=false}}
+async function drvInit(){try{DRV.mcp=window.claude&&claude.use?await claude.use('mcp'):null}catch(e){DRV.mcp=null}
+ if(!DRV.mcp){$('drvMsg').textContent='Esta versão da Mesa não alcança o Drive. A sincronização automática funciona na Mesa aberta dentro do Claude; aqui, envie os arquivos pelos botões abaixo.';return}
+ $('drvGo').hidden=false;$('drvGo').onclick=()=>drvSync(true);drvSync(false);setInterval(()=>drvSync(false),15*60*1000)}
+drvInit();
 $('rbClr').onclick=()=>{try{localStorage.removeItem('mesa.res')}catch(e){}rbResultados();tabs()};
 $('oF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(importOrders);e.target.value=''};
 ['rP','rS','rA'].forEach(k=>$(k).onchange=resultados);$('rB').onchange=()=>{const v=+$('rB').value;ST.config.bench=v>0?v:null;saveConf();resultados()};

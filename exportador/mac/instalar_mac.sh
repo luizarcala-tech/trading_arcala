@@ -1,5 +1,5 @@
 #!/bin/bash
-# Exportador da Mesa no Mac (v1.02, 21/12/2026): copia a pasta MesaTrading do MT5 para o Google Drive a cada 15 minutos.
+# Exportador da Mesa no Mac (v1.03, 21/12/2026): copia a pasta MesaTrading do MT5 para o Google Drive a cada 15 minutos.
 # O robô ExportadorMesa.mq5 (dentro do MT5) grava os arquivos; este script só COPIA para o Drive (o MT5 do Mac
 # guarda a pasta escondida dentro de ~/Library, onde o Google Drive não chega sozinho).
 # Uso:  bash instalar_mac.sh                 (acha as pastas sozinho)
@@ -53,7 +53,7 @@ while IFS= read -r comum; do
   while IFS= read -r f; do
     d="$DESTINO/${f#"$o"/}"
     if [ ! -e "$d" ] || [ "$f" -nt "$d" ]; then
-      { mkdir -p "$(dirname "$d")" && cp -p "$f" "$d"; } || r="ERRO na cópia"
+      { mkdir -p "$(dirname "$d")" && cat "$f" > "$d"; } || r="ERRO na cópia"
     fi
   done < <(find "$o" -type f ! -name '*.tmp')
 done < <(acha_comum)

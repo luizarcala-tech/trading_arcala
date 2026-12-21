@@ -1,5 +1,7 @@
 //+------------------------------------------------------------------+
-//| BlueDragonIndicador.mq5  (v1.02, 21/12/2026)                     |
+//| BlueDragonIndicador.mq5  (v1.03, 21/12/2026)                     |
+//| 1.03: FVG em cores claras (verde-claro e rosa) e só os abertos por |
+//|       padrão (os preenchidos pesavam no gráfico).                |
 //| 1.02: áreas de FVG (vazio de 3 velas): abertas coloridas, as já |
 //|       preenchidas em cinza; FVG aberto mais perto no quadro.     |
 //| 1.01: o texto vai num quadro com fundo (antes ficava por cima    |
@@ -20,8 +22,8 @@
 //| tem 2 posições, a aberta é do outro lado ou ainda corre risco.   |
 //+------------------------------------------------------------------+
 #property copyright   "Mesa de pesquisa de trading"
-#property version     "1.02"
-#property description "Blue Dragon Indicador 1.02: canal de 20 velas, EMA200, setas de entrada, stop/alvo, mão da 1.12 e áreas de FVG. Só mostra, não opera."
+#property version     "1.03"
+#property description "Blue Dragon Indicador 1.03: canal de 20 velas, EMA200, setas de entrada, stop/alvo, mão da 1.12 e áreas de FVG. Só mostra, não opera."
 #property indicator_chart_window
 #property indicator_buffers 6
 #property indicator_plots   5
@@ -77,10 +79,11 @@ input color  InpCorTexto     = clrWhite;   // Cor do texto do quadro
 input bool   InpFVG          = true;  // Desenhar as áreas de FVG (vazio entre a vela 1 e a vela 3)
 input int    InpFVGVelas     = 300;   // Procurar FVG nas últimas N velas
 input double InpFVGMinATR    = 0.25;  // Tamanho mínimo do FVG, em ATR (0 = todos)
-input bool   InpFVGPreenchidos = true; // Mostrar também os FVG já preenchidos (em cinza)
-input color  InpCorFVGAlta   = C'0,85,60';   // FVG de alta aberto
-input color  InpCorFVGBaixa  = C'110,30,40'; // FVG de baixa aberto
-input color  InpCorFVGFeito  = C'50,50,60';  // FVG já preenchido
+input bool   InpFVGPreenchidos = false; // Mostrar também os FVG já preenchidos (cinza bem claro)
+input color  InpCorFVGAlta   = C'214,245,222'; // FVG de alta aberto (verde-claro)
+input color  InpCorFVGBaixa  = C'252,222,228'; // FVG de baixa aberto (rosa)
+input color  InpCorFVGFeito  = C'238,238,242'; // FVG já preenchido (cinza claro)
+input bool   InpFVGContorno  = false; // true = só o contorno (sem preencher), bom em fundo escuro
 
 #define PFX "BDI_"
 string fvgTxt = "";
@@ -113,7 +116,7 @@ int OnInit()
       Print("BlueDragonIndicador: não consegui criar o ATR ou a EMA.");
       return(INIT_FAILED);
    }
-   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.02 (" + (string)InpCanal + ")");
+   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.03 (" + (string)InpCanal + ")");
    IndicatorSetInteger(INDICATOR_DIGITS, _Digits);
    return(INIT_SUCCEEDED);
 }
@@ -186,7 +189,7 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
 void Texto(int n, const datetime &time[], const double &close[])
 {
    int L = n - 2;                               // última vela fechada
-   string t = "Blue Dragon Indicador 1.02";
+   string t = "Blue Dragon Indicador 1.03";
    if(_Period != PERIOD_H4) t += "   (ATENÇÃO: o robô usa H4; este gráfico está em " + EnumToString(_Period) + ")";
    t += "\nÚltima vela fechada: " + TimeToString(time[L], TIME_DATE | TIME_MINUTES) + "  fechamento " + Px(close[L]);
    // último sinal (vela fechada fora do canal), procurando para trás
@@ -288,7 +291,7 @@ void FVG(int n, const datetime &time[], const double &high[], const double &low[
          string nm = PFX + "fvg" + (string)(cont++);
          ObjectCreate(0, nm, OBJ_RECTANGLE, 0, time[i - 2], top, feito ? time[k] : fim, base);
          ObjectSetInteger(0, nm, OBJPROP_COLOR, feito ? InpCorFVGFeito : (lado > 0 ? InpCorFVGAlta : InpCorFVGBaixa));
-         ObjectSetInteger(0, nm, OBJPROP_FILL, true);
+         ObjectSetInteger(0, nm, OBJPROP_FILL, !InpFVGContorno);
          ObjectSetInteger(0, nm, OBJPROP_BACK, true);
          ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
          ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Exportador da Mesa no Mac (v1.01, 21/12/2026): copia a pasta MesaTrading do MT5 para o Google Drive a cada 15 minutos.
+# Exportador da Mesa no Mac (v1.02, 21/12/2026): copia a pasta MesaTrading do MT5 para o Google Drive a cada 15 minutos.
 # O robô ExportadorMesa.mq5 (dentro do MT5) grava os arquivos; este script só COPIA para o Drive (o MT5 do Mac
 # guarda a pasta escondida dentro de ~/Library, onde o Google Drive não chega sozinho).
 # Uso:  bash instalar_mac.sh                 (acha as pastas sozinho)
@@ -15,15 +15,14 @@ if [ "${1:-}" = "--remover" ]; then
   rm -f "$PLIST"; echo "Cópia automática desligada. (Os arquivos já copiados ficam no Drive.)"; exit 0
 fi
 
-# 1) pasta Common\Files do MT5 (dentro do Wine do MT5 para Mac)
-COMUM=$(find "$HOME/Library/Application Support" -maxdepth 12 -type d -path "*MetaQuotes/Terminal/Common/Files" 2>/dev/null | head -1)
-if [ -z "$COMUM" ]; then
+# 1) pastas Common\Files do MT5 (dentro do Wine). Um Mac pode ter MAIS DE UMA instalação do MT5
+#    (ex.: "MetaTrader 5/Bottles/..." e "net.metaquotes.wine.metatrader5/..."), então a cópia olha todas.
+acha_comum() { find "$HOME/Library/Application Support"/*[Mm]eta* -maxdepth 11 -type d -path "*MetaQuotes/Terminal/Common/Files" 2>/dev/null; }
+if [ -z "$(acha_comum)" ]; then
   echo "Não achei a pasta Common/Files do MT5."
-  echo "Abra o MT5 e ligue o ExportadorMesa num gráfico pelo menos uma vez, depois rode este script de novo."
+  echo "Abra o MT5 e ligue o Blue Dragon num gráfico pelo menos uma vez, depois rode este script de novo."
   exit 1
 fi
-ORIGEM="$COMUM/MesaTrading"
-mkdir -p "$ORIGEM"
 
 # 2) pasta do Google Drive para computador
 if [ -n "${1:-}" ]; then
@@ -41,12 +40,26 @@ mkdir -p "$DESTINO" || { echo "Não consegui criar $DESTINO"; exit 1; }
 
 # 3) script de cópia + tarefa do macOS (launchd) a cada 15 minutos e ao ligar o Mac
 mkdir -p "$BASE" "$HOME/Library/LaunchAgents"
-cat > "$BASE/sincronizar.sh" <<EOS
-#!/bin/bash
-# copia só o que mudou; nunca apaga nada no Drive; ignora arquivos temporários
-rsync -a --exclude '*.tmp' "$ORIGEM/" "$DESTINO/" && echo "\$(date '+%Y-%m-%d %H:%M:%S') ok" >> "$BASE/sincronizar.log" \
-  || echo "\$(date '+%Y-%m-%d %H:%M:%S') ERRO na cópia" >> "$BASE/sincronizar.log"
+{
+  echo '#!/bin/bash'
+  echo '# copia só o que é novo ou mudou; nunca apaga nada no Drive; ignora arquivos temporários'
+  printf 'DESTINO=%q\nLOG=%q\n' "$DESTINO" "$BASE/sincronizar.log"
+  declare -f acha_comum
+  cat <<'EOS'
+r=ok
+while IFS= read -r comum; do
+  o="$comum/MesaTrading"
+  [ -d "$o" ] || continue
+  while IFS= read -r f; do
+    d="$DESTINO/${f#"$o"/}"
+    if [ ! -e "$d" ] || [ "$f" -nt "$d" ]; then
+      { mkdir -p "$(dirname "$d")" && cp -p "$f" "$d"; } || r="ERRO na cópia"
+    fi
+  done < <(find "$o" -type f ! -name '*.tmp')
+done < <(acha_comum)
+echo "$(date '+%Y-%m-%d %H:%M:%S') $r" >> "$LOG"
 EOS
+} > "$BASE/sincronizar.sh"
 chmod +x "$BASE/sincronizar.sh"
 
 cat > "$PLIST" <<EOP
@@ -68,10 +81,12 @@ launchctl bootstrap "gui/$(id -u)" "$PLIST" || { echo "O macOS não aceitou a ta
 bash "$BASE/sincronizar.sh"
 echo ""
 echo "Pronto."
-echo "  Origem (MT5):  $ORIGEM"
 echo "  Destino (Drive): $DESTINO"
 echo "  Cópia a cada 15 minutos; registro em: $BASE/sincronizar.log"
 echo "  Arquivos dos robôs e da conta que achei no MT5:"
-(cd "$ORIGEM" && find . -maxdepth 2 -type f -name '*.csv' | sed 's|^\./|    |')
-[ -n "$(find "$ORIGEM" -maxdepth 2 -type f -name '*.csv' | head -1)" ] || echo "    NENHUM ainda. Ligue o Blue Dragon num gráfico do MT5 (ele grava o CSV ao iniciar)."
+n=0
+while IFS= read -r comum; do
+  while IFS= read -r f; do echo "    $(basename "$f")"; n=$((n+1)); done < <(find "$comum/MesaTrading" -maxdepth 2 -type f -name '*.csv' 2>/dev/null)
+done < <(acha_comum)
+[ "$n" -gt 0 ] || echo "    NENHUM ainda. Ligue o Blue Dragon num gráfico do MT5 (ele grava o CSV ao iniciar)."
 tail -1 "$BASE/sincronizar.log" 2>/dev/null

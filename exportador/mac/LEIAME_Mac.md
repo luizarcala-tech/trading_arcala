@@ -1,4 +1,4 @@
-# Exportador da Mesa no Mac (v1.01, 21/12/2026)
+# Exportador da Mesa no Mac (v1.02, 21/12/2026)
 
 O exportador em Python (`exportar_diario.py`) **não roda no Mac**: a biblioteca `MetaTrader5` do Python só existe para Windows (no PyPI só há pacote `win_amd64`). No Mac a mesma tarefa fica dividida em duas partes:
 

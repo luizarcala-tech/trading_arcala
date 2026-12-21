@@ -252,3 +252,17 @@ Quanto mais forte a faixa, maior o PF nas duas metades. A queda de 37% é alta d
 
 ### Resultado no MT5: 1.12 Teste4_FaixasD (21/12/2026)
 Mão 50% / 100% / 150%, US$50 mil: +US$45,2 mil (+90,4%, CAGR 6,7%/ano), PF 1,263, queda 30,4% (patrimônio 31,6%). 2017-21 +US$10,4 mil (+20,9%), PF 1,14; 2022-26 +US$34,8 mil (+57,5%), PF 1,37. Lucro/queda 3,0: igual à faixa B na prática (B: +92,3%, queda 29,5%, 3,1), com 2017-21 pior. Não acrescenta. Falta o `Teste5_FaixasF075`.
+
+### Resultado no MT5: 1.12 Teste5_FaixasF075 (21/12/2026)
+Risco base 0,75% com mão 50/100/200% (0,375% / 0,75% / 1,5%), US$50 mil: **+US$47,6 mil (+95,3%, CAGR 7,0%/ano), PF 1,318, queda do saldo 29,0% (patrimônio 30,7%).** 2017-21 +US$12,0 mil (+24,0%), PF 1,18; 2022-26 +US$35,6 mil (+57,5%), PF 1,43.
+
+| Teste (US$50 mil, 2017-2026) | CAGR | Queda | Lucro / queda | PF | PF 2017-21 / 2022-26 |
+|---|---|---|---|---|---|
+| 1.11 (Teste0) | 4,9% | 21,2% | 2,9 | 1,166 | 1,11 / 1,22 |
+| Fixo 1,25% | 6,0% | 26,2% | 3,0 | 1,161 | 1,10 / 1,21 |
+| Faixa B | 6,8% | 29,5% | 3,1 | 1,231 | 1,14 / 1,31 |
+| Faixa D | 6,7% | 30,4% | 3,0 | 1,263 | 1,14 / 1,37 |
+| Faixa F | 8,7% | 37,0% | 3,5 | 1,298 | 1,17 / 1,39 |
+| Faixa F, risco 0,75% | 7,0% | 29,0% | 3,3 | 1,318 | 1,18 / 1,43 |
+
+A F com risco 0,75% tem a mesma queda da B, um pouco mais de lucro e o maior PF nas duas metades. Candidata para a demo (decisão do dono).

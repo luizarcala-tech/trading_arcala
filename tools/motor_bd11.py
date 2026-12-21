@@ -57,15 +57,16 @@ MULT = np.array([1.0, 1.0, 1.0, 3.0, 1.0, 0.0, 0.0])
 @nb.njit(cache=True)
 def sim(O, H, L, C, nova, sig, atr, hc, dia, wd, mult,
         k, rr, be, folga, spr_base, sw_c, sw_v, sw_prop, maxpos, cobre, dias_max, virada, risco, oposto, junta,
-        add_r, risco_cam, trava_r, trava_nv, escada, lado_regra, quarta, tempo_so_risco):
+        add_r, risco_cam, trava_r, trava_nv, escada, lado_regra, quarta, tempo_so_risco, fim):
     """Devolve matriz de operações: [barra_entrada, barra_saida, lado, R_total, R_preco, R_swap, tipo_saida, risco_$_rel]
-    tipo_saida: 0 stop, 1 alvo, 2 zero a zero (stop no lucro/zero), 3 tempo, 4 virada, 5 fim.
+    tipo_saida: 0 stop, 1 alvo, 2 zero a zero (stop no lucro/zero), 3 tempo, 4 virada, 5 fim, 6 fechamento forçado (fim).
     add_r: camada nova só se TODAS as abertas fecharam a vela H4 com pelo menos add_r x risco a favor (0 = basta o zero a zero).
     risco_cam: fração do risco usada nas camadas 2 em diante (1 = igual à primeira).
     trava_r/trava_nv/escada: quando o fechamento H4 anda trava_r x risco a favor, o stop sobe para entrada + trava_nv x risco;
     com escada > 0, cada escada x risco a mais sobe a trava mais escada x risco.
     lado_regra 1: virada/quarta/dias_max só valem para compras (as que pagam swap). quarta 1: fecha na virada de quarta para
-    quinta (swap triplo) quem ainda corre risco. tempo_so_risco 1: dias_max só fecha quem ainda não chegou no zero a zero."""
+    quinta (swap triplo) quem ainda corre risco. tempo_so_risco 1: dias_max só fecha quem ainda não chegou no zero a zero.
+    fim[i] 1: fecha tudo no fechamento da vela M5 i (tipo 6; ex.: antes do fim de semana)."""
     n = len(C); MX = 8
     out = np.zeros((60000, 9)); m = 0
     B = 1.0
@@ -157,6 +158,16 @@ def sim(O, H, L, C, nova, sig, atr, hc, dia, wd, mult,
                 B += prs[j] * r
                 out[m, 0] = pib[j]; out[m, 1] = i; out[m, 2] = s; out[m, 3] = r; out[m, 4] = rp; out[m, 5] = psw[j]; out[m, 6] = tipo; out[m, 7] = prs[j]; out[m, 8] = pfr[j]; m += 1
                 pd_[j] = 0
+        if fim[i] == 1:
+            for j in range(MX):
+                if pd_[j] == 0: continue
+                s = pd_[j]
+                sai = C[i] if s == 1 else C[i] + spr
+                rp = (sai - pe[j]) * s / pdist[j]
+                r = rp + psw[j]
+                B += prs[j] * r
+                out[m, 0] = pib[j]; out[m, 1] = i; out[m, 2] = s; out[m, 3] = r; out[m, 4] = rp; out[m, 5] = psw[j]; out[m, 6] = 6; out[m, 7] = prs[j]; out[m, 8] = pfr[j]; m += 1
+                pd_[j] = 0
     for j in range(MX):
         if pd_[j] != 0:
             s = pd_[j]; rp = (C[n - 1] - pe[j]) * s / pdist[j]; r = rp + psw[j]; B += prs[j] * r
@@ -175,7 +186,8 @@ def rodar(d, **kw):
     o = sim(d['O'], d['H'], d['L'], d['C'], d['nova'], d['sig'], d['atr'], d['hc'], d['dia'], d['wd'], MULT,
             p['k'], p['rr'], p['be'], p['folga'], p['spr'], sc, sv, prop, p['maxpos'], p['cobre'], p['dias_max'],
             p['virada'], p['risco'], p['oposto'], p['junta'], p['add_r'], p['risco_cam'], p['trava_r'], p['trava_nv'], p['escada'],
-            p['lado_regra'], p['quarta'], p['tempo_so_risco'])
+            p['lado_regra'], p['quarta'], p['tempo_so_risco'],
+            d['fim'] if 'fim' in d else np.zeros(len(d['C']), np.int64))
     o = o[np.argsort(o[:, 1], kind='stable')]
     df = pd.DataFrame(o, columns=['ib', 'is', 'lado', 'R', 'Rp', 'Rsw', 'tipo', 'rs', 'f'])
     df['t_in'] = d['idx'][df.ib.astype(int)]; df['t_out'] = d['idx'][df['is'].astype(int)]

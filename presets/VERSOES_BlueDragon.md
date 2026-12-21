@@ -1,6 +1,6 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **1.12** (20/12/2026; a 1.11 + mão pela força da tendência; não compilada, aguardando o Testador). A demo segue na **1.11** (+61%, PF 1,166, queda 21,4% no Testador 2017-2026) até a 1.12 ser aprovada. A primeira 1.12 (fechar compra parada por causa do swap) foi reprovada e apagada em 19/12/2026; o nome 1.12 foi reaproveitado.
+Versão atual: **1.12** (20/12/2026; a 1.11 + mão pela força da tendência). Aprovada no Testador em 21/12/2026 e **na demo desde 21/12** com o preset `Demo` = faixa F com risco base 0,75% (0,375% / 0,75% / 1,5%): 2017-2026 com US$50 mil +95,3%, CAGR 7,0%/ano, PF 1,318, queda 29,0% (1.11: +61,6%, 4,9%/ano, PF 1,166, queda 21,2%). A primeira 1.12 (fechar compra parada por causa do swap) foi reprovada e apagada em 19/12/2026; o nome 1.12 foi reaproveitado.
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
@@ -266,3 +266,5 @@ Risco base 0,75% com mão 50/100/200% (0,375% / 0,75% / 1,5%), US$50 mil: **+US$
 | Faixa F, risco 0,75% | 7,0% | 29,0% | 3,3 | 1,318 | 1,18 / 1,43 |
 
 A F com risco 0,75% tem a mesma queda da B, um pouco mais de lucro e o maior PF nas duas metades. Candidata para a demo (decisão do dono).
+
+**Decisão do dono (21/12/2026):** a 1.12 com faixa F e risco base 0,75% substitui a 1.11 na conta demo (preset `BlueDragon_Demo.set`). O código não mudou: só o preset.

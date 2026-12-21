@@ -12,7 +12,7 @@
   {
    "id": "bluedragon",
    "nome": "Blue Dragon",
-   "versao": "1.11",
+   "versao": "1.12",
    "arquivo": "BlueDragon.mq5",
    "magic": 20261219,
    "csv": "BlueDragon_",
@@ -21,7 +21,7 @@
    "estilo": "Segue a tendência: rompimento do canal",
    "familia": "tendencia_piramide",
    "fase": "demo",
-   "proximo": "3 meses de demo da 1.11 (preset Demo da 1.11, desde 17/12/2026) com o analista semanal. Em paralelo, a 1.12 (mão pela força da tendência: 75%/100%/150% do risco conforme a distância à EMA200 H4 em ATR) vai ao Testador 2017-2026: Teste0_Igual111, Teste1_FaixasB, Teste2_Fixo125, Teste3_FaixasF. Aprovar só se melhor que a 1.11 nas duas metades e PF >= 1,2.",
+   "proximo": "Demo da 1.12 (faixa F com risco base 0,75%: 0,375% / 0,75% / 1,5% conforme a distância à EMA200 H4 em ATR; preset Demo, desde 21/12/2026) com o analista semanal. No Testador 2017-2026 com US$50 mil: +95%, CAGR 7,0%/ano, PF 1,32, queda 29% (1.11: +62%, 4,9%/ano, PF 1,17, queda 21%).",
    "regras": {
     "tipo": "rompimento_canal",
     "canal": 20,
@@ -36,9 +36,20 @@
     "contrato": 100,
     "risco_camada_pct": 50,
     "trava_r": 1.25,
-    "trava_nivel_r": 0.5
+    "trava_nivel_r": 0.5,
+    "mao": "faixas",
+    "mao_ema": 200,
+    "mao_limites_atr": [
+     2,
+     5
+    ],
+    "mao_pct": [
+     50,
+     100,
+     200
+    ]
    },
-   "risco_pct": 1,
+   "risco_pct": 0.75,
    "limites": {
     "queda_pct": 15,
     "perda_dia_pct": 3
@@ -57,21 +68,7 @@
     "tools/pesquisa_bluedragon_11b.py",
     "tools/pesquisa_bluedragon.py",
     "tools/pesquisa_bluedragon_virada.py"
-   ],
-   "versao_teste": "1.12",
-   "regras_1_12": {
-    "mao": "faixas",
-    "mao_ema": 200,
-    "mao_limites_atr": [
-     2,
-     5
-    ],
-    "mao_pct": [
-     75,
-     100,
-     150
-    ]
-   }
+   ]
   },
   {
    "id": "reddragon",

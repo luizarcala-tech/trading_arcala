@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v1.12)                                          |
+//| BlueDragon.mq5  (v1.13)                                          |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
@@ -39,6 +39,9 @@
 //|   2019-2026: 1.0 +46% (queda 21%); 1.11 +67% (queda 16%)         |
 //|  O Testador do MT5 é quem decide. Ainda não compilada.           |
 //+------------------------------------------------------------------+
+// VERSÃO 1.13 (21/12/2026, só visual; regras e operações iguais à 1.12)
+//  - Painel: altura das linhas, largura do fundo e dos botões medidas com a fonte real (TextGetSize).
+//    No Mac (MT5 com Wine) as letras saem maiores e as linhas ficavam umas por cima das outras.
 // VERSÃO 1.12 (20/12/2026, a partir da 1.11; com InpModoMao = Fixa fica igual à 1.11)
 //  - InpModoMao (padrão Faixas): risco pela força da tendência = (fechamento - EMA InpMaoEMA) / ATR,
 //    no sentido da operação, na vela de sinal. Abaixo de InpMaoLimite1 (2): InpMaoFracaPct (75%) do risco;
@@ -69,8 +72,8 @@
 //   - InpAvisoLote: avisa na tela quando o lote calculado fica abaixo do mínimo da corretora.
 //  NÃO levou da 0.11/0.12: stop móvel ligado, filtro EMA200, meta do dia (pioraram no Testador).
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.12"
-#property description "Blue Dragon 1.12: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro, até 2 posições a favor e mão maior quando a tendência está forte."
+#property version   "1.13"
+#property description "Blue Dragon 1.13: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro, até 2 posições a favor e mão maior quando a tendência está forte."
 
 #include <Trade\Trade.mqh>
 
@@ -151,7 +154,7 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "1.12"
+#define VERSAO "1.13"
 
 CTrade   trade;
 int      hATR = INVALID_HANDLE;
@@ -931,6 +934,17 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
 //+------------------------------------------------------------------+
 #define LINHAS 8
 #define LARGURA 560
+int painelAlt = 16, painelLarg = LARGURA;     // medidos com a fonte real (1.13)
+
+// mede o texto com a fonte do painel; devolve a largura em pixels (0 se não conseguir)
+int MedirTexto(string fonte, int tam, string texto, int &alt)
+{
+   uint w = 0, h = 0;
+   TextSetFont(fonte, -tam * 10);
+   if(!TextGetSize(texto, w, h)) { alt = 0; return 0; }
+   alt = (int)h;
+   return (int)w;
+}
 
 void Rotulo(string nome, int x, int y, string texto, color cor)
 {
@@ -947,6 +961,8 @@ void Rotulo(string nome, int x, int y, string texto, color cor)
    ObjectSetInteger(0, nome, OBJPROP_YDISTANCE, y);
    ObjectSetInteger(0, nome, OBJPROP_COLOR, cor);
    ObjectSetString(0, nome, OBJPROP_TEXT, texto);
+   int h = 0, w = MedirTexto("Consolas", 9, texto, h);
+   painelLarg = MathMax(painelLarg, (int)MathMax(w * 1.08, StringLen(texto) * 7.5) + 24);
 }
 
 void Botao(string nome, int x, int y, int w, string texto, color fundo)
@@ -964,7 +980,9 @@ void Botao(string nome, int x, int y, int w, string texto, color fundo)
    }
    ObjectSetInteger(0, nome, OBJPROP_XDISTANCE, x);
    ObjectSetInteger(0, nome, OBJPROP_YDISTANCE, y);
-   ObjectSetInteger(0, nome, OBJPROP_XSIZE, w);
+   int h = 0, wt = MedirTexto("Arial", 9, texto, h);
+   ObjectSetInteger(0, nome, OBJPROP_XSIZE, MathMax(w, wt + 24));
+   ObjectSetInteger(0, nome, OBJPROP_YSIZE, MathMax(22, h + 10));
    ObjectSetInteger(0, nome, OBJPROP_BGCOLOR, fundo);
    ObjectSetString(0, nome, OBJPROP_TEXT, texto);
 }
@@ -1005,6 +1023,9 @@ void AtualizarPainel()
    ultimo = GetTickCount();
 
    int x = InpPainelX + 8, y = InpPainelY + 6;
+   int ha = 0; MedirTexto("Consolas", 9, "ÁgjyPq|", ha);
+   painelAlt = MathMax(16, (int)MathCeil(ha * 1.3));
+   int L = painelAlt;
    string moeda = AccountInfoString(ACCOUNT_CURRENCY);
    string motivo = MotivoPausa();
    Rotulo(PFX + "l0", x, y, "BlueDragon " + VERSAO + "  |  " + NomeTempo() + " canal " + (string)InpCanal +
@@ -1032,7 +1053,7 @@ void AtualizarPainel()
    if(n > 0)
       resumo = StringFormat("Posições: %d %s, %.2f lote no total, %d no zero a zero  |  resultado aberto %+.2f %s",
                             n, dir == 1 ? "COMPRA" : "VENDA", lotes, noZeroN, aberto, moeda);
-   Rotulo(PFX + "l1", x, y + 16, resumo, n > 0 ? clrWhite : clrSilver);
+   Rotulo(PFX + "l1", x, y + 1 * L, resumo, n > 0 ? clrWhite : clrSilver);
 
    string det = " ";
    if(n > 0 && PositionSelectByTicket(tks[n - 1]))
@@ -1048,21 +1069,21 @@ void AtualizarPainel()
                          PositionGetDouble(POSITION_VOLUME), DoubleToString(e, _Digits), DoubleToString(sl, _Digits),
                          DoubleToString(tp, _Digits), emR, NoZeroSelecionada() ? "  (no zero)" : "");
    }
-   Rotulo(PFX + "l2", x, y + 32, det, clrWhite);
+   Rotulo(PFX + "l2", x, y + 2 * L, det, clrWhite);
 
    double maxima, minima;
    string canal = "Canal: carregando";
    if(Canal(maxima, minima))
       canal = "Compra se fechar acima de " + DoubleToString(maxima, _Digits) +
               "  |  Venda se fechar abaixo de " + DoubleToString(minima, _Digits);
-   Rotulo(PFX + "l3", x, y + 48, canal, clrSilver);
+   Rotulo(PFX + "l3", x, y + 3 * L, canal, clrSilver);
 
    double saldoIni, saldoSem;
    double resDia = ResultadoDia(saldoIni);
    double resSem = ResultadoDesde(InicioDaSemana(TimeCurrent()), saldoSem);
    double saldo = AccountInfoDouble(ACCOUNT_BALANCE), eq = AccountInfoDouble(ACCOUNT_EQUITY);
    double margem = AccountInfoDouble(ACCOUNT_MARGIN);
-   Rotulo(PFX + "l4", x, y + 64, StringFormat("Hoje: %+.2f %s  |  Semana: %+.2f %s  |  Nível de margem: %s",
+   Rotulo(PFX + "l4", x, y + 4 * L, StringFormat("Hoje: %+.2f %s  |  Semana: %+.2f %s  |  Nível de margem: %s",
                                               resDia, moeda, resSem, moeda,
                                               margem > 0 ? DoubleToString(eq / margem * 100.0, 0) + "%" : "-"),
           resDia >= 0 ? clrWhite : clrTomato);
@@ -1073,9 +1094,9 @@ void AtualizarPainel()
    if(InpModoMao == MAO_FAIXAS)
       rcam += StringFormat("  |  Mão: %.0f/%.0f/%.0f%% (EMA%d, %.1f e %.1f ATR)", InpMaoFracaPct, InpMaoMediaPct, InpMaoFortePct,
                            InpMaoEMA, InpMaoLimite1, InpMaoLimite2);
-   Rotulo(PFX + "l5", x, y + 80, StringFormat("Risco por operação: %.2f%% = %.2f %s", saldo > 0 ? rd / saldo * 100.0 : InpRiscoPct, rd, moeda) + rcam + stops,
+   Rotulo(PFX + "l5", x, y + 5 * L, StringFormat("Risco por operação: %.2f%% = %.2f %s", saldo > 0 ? rd / saldo * 100.0 : InpRiscoPct, rd, moeda) + rcam + stops,
           noStop < 0 ? clrKhaki : clrSilver);
-   Rotulo(PFX + "l6", x, y + 96, StringFormat("Saldo %.2f  Patrimônio %.2f  Spread %d pts  ATR %s",
+   Rotulo(PFX + "l6", x, y + 6 * L, StringFormat("Saldo %.2f  Patrimônio %.2f  Spread %d pts  ATR %s",
                                               saldo, eq, (int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD),
                                               DoubleToString(Buffer(hATR, 1), _Digits)), clrSilver);
    string noticia = "Notícias: filtro desligado";
@@ -1086,13 +1107,21 @@ void AtualizarPainel()
                                          " " + StringSubstr(proxNoticiaNome, 0, 40);
       else noticia = "Notícias: nenhuma forte do USD nas próximas 48h";
    }
-   Rotulo(PFX + "l7", x, y + 112, noticia, clrSilver);
+   Rotulo(PFX + "l7", x, y + 7 * L, noticia, clrSilver);
 
-   int by = y + 16 * LINHAS + 4;
+   int by = y + L * LINHAS + 4;
    bool pausado = pausaManual || pausaDiaAte > TimeCurrent() || pausaSemanaAte > TimeCurrent();
-   Botao(PFX + "bPausa", x,       by, 170, pausado ? "Retomar" : "Pausar entradas", pausado ? C'0,120,60' : C'150,110,0');
-   Botao(PFX + "bZero",  x + 178, by, 170, "Stops no zero a zero", C'40,70,140');
-   Botao(PFX + "bFecha", x + 356, by, 180, "Fechar todas", C'170,40,40');
+   Botao(PFX + "bPausa", x, by, 170, pausado ? "Retomar" : "Pausar entradas", pausado ? C'0,120,60' : C'150,110,0');
+   int bx = x + (int)ObjectGetInteger(0, PFX + "bPausa", OBJPROP_XSIZE) + 8;
+   Botao(PFX + "bZero",  bx, by, 170, "Stops no zero a zero", C'40,70,140');
+   bx += (int)ObjectGetInteger(0, PFX + "bZero", OBJPROP_XSIZE) + 8;
+   Botao(PFX + "bFecha", bx, by, 180, "Fechar todas", C'170,40,40');
+   bx += (int)ObjectGetInteger(0, PFX + "bFecha", OBJPROP_XSIZE) + 8;
+   int bh = (int)ObjectGetInteger(0, PFX + "bFecha", OBJPROP_YSIZE);
+   painelLarg = MathMax(painelLarg, bx - InpPainelX);
+   string fundo = PFX + "fundo";
+   ObjectSetInteger(0, fundo, OBJPROP_XSIZE, painelLarg);
+   ObjectSetInteger(0, fundo, OBJPROP_YSIZE, (by - InpPainelY) + bh + 8);
    ChartRedraw();
 }
 

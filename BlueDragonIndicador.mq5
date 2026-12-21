@@ -1,5 +1,7 @@
 //+------------------------------------------------------------------+
-//| BlueDragonIndicador.mq5  (v1.04, 21/12/2026)                     |
+//| BlueDragonIndicador.mq5  (v1.05, 21/12/2026)                     |
+//| 1.05: altura das linhas medida (no Mac as linhas se encavalavam)|
+//|       e quadro no canto de baixo, longe do painel do robô.       |
 //| 1.04: quadro mais largo (o texto saía cortado no Mac); aviso de |
 //|       tempo errado em linha própria e em vermelho.               |
 //| 1.03: FVG em cores claras (verde-claro e rosa) e só os abertos por |
@@ -24,8 +26,8 @@
 //| tem 2 posições, a aberta é do outro lado ou ainda corre risco.   |
 //+------------------------------------------------------------------+
 #property copyright   "Mesa de pesquisa de trading"
-#property version     "1.04"
-#property description "Blue Dragon Indicador 1.04: canal de 20 velas, EMA200, setas de entrada, stop/alvo, mão da 1.12 e áreas de FVG. Só mostra, não opera."
+#property version     "1.05"
+#property description "Blue Dragon Indicador 1.05: canal de 20 velas, EMA200, setas de entrada, stop/alvo, mão da 1.12 e áreas de FVG. Só mostra, não opera."
 #property indicator_chart_window
 #property indicator_buffers 6
 #property indicator_plots   5
@@ -74,7 +76,7 @@ input double InpMaoFortePct  = 150.0; // Mão na forte
 input double InpRiscoPct     = 1.0;   // Risco base do robô (% do saldo), só para o texto
 input bool   InpSoPrimeiro   = true;  // Seta só no primeiro rompimento de uma sequência
 input bool   InpTexto        = true;  // Mostrar o quadro do último sinal no canto do gráfico
-input ENUM_BASE_CORNER InpCanto = CORNER_LEFT_UPPER;  // Canto do quadro
+input ENUM_BASE_CORNER InpCanto = CORNER_LEFT_LOWER;  // Canto do quadro
 input int    InpFonte        = 9;     // Tamanho da letra do quadro
 input color  InpCorFundo     = C'20,20,30'; // Cor do fundo do quadro
 input color  InpCorTexto     = clrWhite;   // Cor do texto do quadro
@@ -118,7 +120,7 @@ int OnInit()
       Print("BlueDragonIndicador: não consegui criar o ATR ou a EMA.");
       return(INIT_FAILED);
    }
-   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.04 (" + (string)InpCanal + ")");
+   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.05 (" + (string)InpCanal + ")");
    IndicatorSetInteger(INDICATOR_DIGITS, _Digits);
    return(INIT_SUCCEEDED);
 }
@@ -191,7 +193,7 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
 void Texto(int n, const datetime &time[], const double &close[])
 {
    int L = n - 2;                               // última vela fechada
-   string t = "Blue Dragon Indicador 1.04";
+   string t = "Blue Dragon Indicador 1.05";
    if(_Period != PERIOD_H4) t += "\n!! ATENÇÃO: gráfico em " + StringSubstr(EnumToString(_Period), 7) + ". O robô usa H4: estes sinais NÃO são os do robô.";
    t += "\nÚltima vela fechada: " + TimeToString(time[L], TIME_DATE | TIME_MINUTES) + "  fechamento " + Px(close[L]);
    // último sinal (vela fechada fora do canal), procurando para trás
@@ -234,9 +236,10 @@ void Quadro(string t)
    // largura: mede o texto com a fonte do quadro; se a medida falhar, usa uma estimativa folgada
    uint lw = 0, lh = 0, wmax = 0;
    TextSetFont("Consolas", -InpFonte * 10);
-   for(int i = 0; i < n; i++) if(TextGetSize(L[i], lw, lh)) wmax = MathMax(wmax, lw);
+   uint hmax = 0;
+   for(int i = 0; i < n; i++) if(TextGetSize(L[i], lw, lh)) { wmax = MathMax(wmax, lw); hmax = MathMax(hmax, lh); }
    int larg = (int)MathMax((double)wmax * 1.15, maxc * InpFonte * 1.0) + 24;
-   int alt = (int)MathRound(InpFonte * 1.9), x0 = 10, y0 = 22;
+   int alt = (int)MathMax(MathRound(InpFonte * 1.9), MathCeil(hmax * 1.3)), x0 = 10, y0 = 22;
    bool direita = (InpCanto == CORNER_RIGHT_UPPER || InpCanto == CORNER_RIGHT_LOWER);
    bool baixo   = (InpCanto == CORNER_LEFT_LOWER || InpCanto == CORNER_RIGHT_LOWER);
    string fundo = PFX + "fundo";

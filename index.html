@@ -297,7 +297,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
   <div id="rbRes" class="scroll"></div>
 </section>
 <section class="w">
-  <h2>Blue Dragon 1.12: sinal agora</h2>
+  <h2>Blue Dragon 1.13: sinal agora</h2>
   <p class="mut sm">As mesmas regras do robô: rompimento pelo fechamento do canal de 20 velas H4, entrada na abertura da vela seguinte, stop de 2 ATR(14) H4, alvo de 3 vezes o stop e stop na entrada (+30 pontos) quando uma vela fecha 1 vez o risco a favor. Novo na 1.11: quando uma vela fecha 1,25 vez o risco a favor, o stop sobe para a entrada + 0,5 vez o risco (trava de lucro). Com a posição já no zero a zero, um novo rompimento no mesmo sentido soma mais uma (até 2), com metade do risco. O stop das antigas não muda. Novo na 1.12: o tamanho da mão muda com a força da tendência (distância do fechamento à EMA200 H4, em ATR, a favor do sinal). Risco base 0,75%: abaixo de 2 ATR 0,375%, de 2 a 5 ATR 0,75%, acima de 5 ATR 1,5%. A decisão de operar na mão é sua.</p>
   <p class="sm" id="bdDados"></p>
   <div class="card" id="bdSinal"></div>
@@ -1017,7 +1017,7 @@ function gl(k){const g=GL[k];if(!g)return;$('glT').textContent=g[0];$('glP').tex
 $('glX').onclick=()=>$('gl').classList.remove('on');document.addEventListener('keydown',e=>{if(e.key==='Escape')$('gl').classList.remove('on')});
 
 
-/* ---------- ROBÔ: Blue Dragon 1.12 (1.11 + mão pela força da tendência) ---------- */
+/* ---------- ROBÔ: Blue Dragon 1.13 (= 1.12: 1.11 + mão pela força da tendência; 1.13 só muda o painel) ---------- */
 const BD={canal:20,atrN:14,stopATR:2,alvoRR:3,zeroR:1,folgaPts:30,travaR:1.25,travaNv:.5,maxPos:2,riscoCam:.5,juntar:0,risco:.0075,ddMax:15,diaMax:3,contrato:100,
  maoEMA:200,maoLim1:2,maoLim2:5,maoPct:[50,100,200]};/* mão da 1.12 (na demo desde 21/12/2026, faixa F com risco base 0,75%): força = (fechamento − EMA200)/ATR a favor do sinal */
 function bdMao(b,d){if(!b||!b.ema||!b.atr)return null;const f=(b.c-b.ema)/b.atr*d,P=BD.maoPct;return{f,pct:f<BD.maoLim1?P[0]:f<BD.maoLim2?P[1]:P[2]}}
@@ -1067,7 +1067,7 @@ function bdTrades(R){const tr=[],por={};let ab=[];const pid=d=>{const m=String(d
     cur.res=isFinite(res)?res+(isFinite(sw)?sw+(isFinite(co)?co:0)+(isFinite(cur.comIn)?cur.comIn:0):0):r.saldo-cur.saldo;cur.why=r.det.split(';')[0];ab=ab.filter(x=>x!==cur)}}}
  return tr}
 /* ---------- ROBÔS: cadastro, funil e Excel de resultados ---------- */
-let ROBOS=[{id:'bluedragon',nome:'Blue Dragon',versao:'1.12',csv:'BlueDragon_',magic:20261219,ativo:'XAUUSD',tempo:'H4',estilo:'Segue a tendência: rompimento do canal',familia:'tendencia_piramide',fase:'testador',proximo:'Demo da 1.12 (faixa F, risco base 0,75%) desde 21/12/2026.',regras:{tipo:'rompimento_canal',canal:20,atr:14,stop_atr:2,alvo_rr:3,zero_r:1,folga_pts:30,contrato:100},risco_pct:.75,limites:{queda_pct:15,perda_dia_pct:3},esperado:{R_op:.1,ops_mes:4.2},referencia:'data/referencia_bluedragon.json'}];
+let ROBOS=[{id:'bluedragon',nome:'Blue Dragon',versao:'1.13',csv:'BlueDragon_',magic:20261219,ativo:'XAUUSD',tempo:'H4',estilo:'Segue a tendência: rompimento do canal',familia:'tendencia_piramide',fase:'testador',proximo:'Demo da 1.13 (= 1.12, faixa F, risco base 0,75%) desde 21/12/2026.',regras:{tipo:'rompimento_canal',canal:20,atr:14,stop_atr:2,alvo_rr:3,zero_r:1,folga_pts:30,contrato:100},risco_pct:.75,limites:{queda_pct:15,perda_dia_pct:3},esperado:{R_op:.1,ops_mes:4.2},referencia:'data/referencia_bluedragon.json'}];
 const FASES=['ideia','simulação','testador','demo','real','reprovado'],ORD=['real','demo','testador','simulação','ideia','reprovado'],REFS={};S.bdId=S.bdId||'bluedragon';
 fetch('data/robos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.robos&&j.robos.length){ROBOS=j.robos;try{if(S.view==='robo')robo()}catch(e){}}}).catch(()=>{});
 const rbN=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');

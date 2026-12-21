@@ -1,5 +1,7 @@
 //+------------------------------------------------------------------+
-//| BlueDragonIndicador.mq5  (v1.00, 21/12/2026)                     |
+//| BlueDragonIndicador.mq5  (v1.01, 21/12/2026)                     |
+//| 1.01: o texto vai num quadro com fundo (antes ficava por cima    |
+//|       das velas); canto, letra e cores nos parâmetros.           |
 //| Indicador do método Blue Dragon para puxar no gráfico (só mostra,|
 //| não opera). Use no XAUUSD H4, o tempo do robô.                   |
 //|                                                                  |
@@ -16,8 +18,8 @@
 //| tem 2 posições, a aberta é do outro lado ou ainda corre risco.   |
 //+------------------------------------------------------------------+
 #property copyright   "Mesa de pesquisa de trading"
-#property version     "1.00"
-#property description "Blue Dragon Indicador 1.00: canal de 20 velas, EMA200, setas de entrada, stop/alvo e mão da 1.12. Só mostra, não opera."
+#property version     "1.01"
+#property description "Blue Dragon Indicador 1.01: canal de 20 velas, EMA200, setas de entrada, stop/alvo e mão da 1.12. Só mostra, não opera."
 #property indicator_chart_window
 #property indicator_buffers 6
 #property indicator_plots   5
@@ -65,7 +67,13 @@ input double InpMaoMediaPct  = 100.0; // Mão na média
 input double InpMaoFortePct  = 150.0; // Mão na forte
 input double InpRiscoPct     = 1.0;   // Risco base do robô (% do saldo), só para o texto
 input bool   InpSoPrimeiro   = true;  // Seta só no primeiro rompimento de uma sequência
-input bool   InpTexto        = true;  // Mostrar o texto do último sinal no canto do gráfico
+input bool   InpTexto        = true;  // Mostrar o quadro do último sinal no canto do gráfico
+input ENUM_BASE_CORNER InpCanto = CORNER_LEFT_UPPER;  // Canto do quadro
+input int    InpFonte        = 9;     // Tamanho da letra do quadro
+input color  InpCorFundo     = C'20,20,30'; // Cor do fundo do quadro
+input color  InpCorTexto     = clrWhite;   // Cor do texto do quadro
+
+#define PFX "BDI_"
 
 double bufSup[], bufInf[], bufEMA[], bufCompra[], bufVenda[], bufATR[];
 int hATR = INVALID_HANDLE, hEMA = INVALID_HANDLE;
@@ -95,7 +103,7 @@ int OnInit()
       Print("BlueDragonIndicador: não consegui criar o ATR ou a EMA.");
       return(INIT_FAILED);
    }
-   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.00 (" + (string)InpCanal + ")");
+   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.01 (" + (string)InpCanal + ")");
    IndicatorSetInteger(INDICATOR_DIGITS, _Digits);
    return(INIT_SUCCEEDED);
 }
@@ -104,7 +112,8 @@ void OnDeinit(const int reason)
 {
    if(hATR != INVALID_HANDLE) IndicatorRelease(hATR);
    if(hEMA != INVALID_HANDLE) IndicatorRelease(hEMA);
-   Comment("");
+   ObjectsDeleteAll(0, PFX);
+   ChartRedraw();
 }
 
 // sinal da vela i (já com o canal calculado): 1 compra, -1 venda, 0 nada
@@ -165,7 +174,7 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
 void Texto(int n, const datetime &time[], const double &close[])
 {
    int L = n - 2;                               // última vela fechada
-   string t = "Blue Dragon Indicador 1.00";
+   string t = "Blue Dragon Indicador 1.01";
    if(_Period != PERIOD_H4) t += "   (ATENÇÃO: o robô usa H4; este gráfico está em " + EnumToString(_Period) + ")";
    t += "\nÚltima vela fechada: " + TimeToString(time[L], TIME_DATE | TIME_MINUTES) + "  fechamento " + Px(close[L]);
    // último sinal (vela fechada fora do canal), procurando para trás
@@ -194,5 +203,48 @@ void Texto(int n, const datetime &time[], const double &close[])
    }
    t += "\nPara comprar: fechar acima de " + Px(bufSup[n - 1]) + "   Para vender: fechar abaixo de " + Px(bufInf[n - 1]);
    t += "\nSetas = sinal puro; o robô pode não abrir (2 posições, lado contrário ou posição ainda no risco).";
-   Comment(t);
+   Quadro(t);
+}
+
+// quadro com fundo: um retângulo e uma linha de texto por linha (OBJ_LABEL não quebra linha)
+void Quadro(string t)
+{
+   string L[];
+   int n = StringSplit(t, '\n', L);
+   int maxc = 0;
+   for(int i = 0; i < n; i++) maxc = MathMax(maxc, StringLen(L[i]));
+   int alt = (int)MathRound(InpFonte * 1.9), larg = (int)MathRound(maxc * InpFonte * 0.78) + 20, x0 = 10, y0 = 22;
+   bool direita = (InpCanto == CORNER_RIGHT_UPPER || InpCanto == CORNER_RIGHT_LOWER);
+   bool baixo   = (InpCanto == CORNER_LEFT_LOWER || InpCanto == CORNER_RIGHT_LOWER);
+   string fundo = PFX + "fundo";
+   if(ObjectFind(0, fundo) < 0) ObjectCreate(0, fundo, OBJ_RECTANGLE_LABEL, 0, 0, 0);
+   ObjectSetInteger(0, fundo, OBJPROP_CORNER, InpCanto);
+   ObjectSetInteger(0, fundo, OBJPROP_XDISTANCE, direita ? x0 + larg : x0);
+   ObjectSetInteger(0, fundo, OBJPROP_YDISTANCE, baixo ? y0 + n * alt + 10 : y0);
+   ObjectSetInteger(0, fundo, OBJPROP_XSIZE, larg);
+   ObjectSetInteger(0, fundo, OBJPROP_YSIZE, n * alt + 10);
+   ObjectSetInteger(0, fundo, OBJPROP_BGCOLOR, InpCorFundo);
+   ObjectSetInteger(0, fundo, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+   ObjectSetInteger(0, fundo, OBJPROP_COLOR, clrDodgerBlue);
+   ObjectSetInteger(0, fundo, OBJPROP_BACK, false);
+   ObjectSetInteger(0, fundo, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, fundo, OBJPROP_HIDDEN, true);
+   for(int i = 0; i < 20; i++)
+   {
+      string nm = PFX + "l" + (string)i;
+      if(i >= n) { ObjectDelete(0, nm); continue; }
+      if(ObjectFind(0, nm) < 0) ObjectCreate(0, nm, OBJ_LABEL, 0, 0, 0);
+      ObjectSetInteger(0, nm, OBJPROP_CORNER, InpCanto);
+      ObjectSetInteger(0, nm, OBJPROP_ANCHOR, direita ? (baixo ? ANCHOR_RIGHT_LOWER : ANCHOR_RIGHT_UPPER) : (baixo ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER));
+      ObjectSetInteger(0, nm, OBJPROP_XDISTANCE, x0 + 10);
+      ObjectSetInteger(0, nm, OBJPROP_YDISTANCE, baixo ? y0 + (n - i) * alt : y0 + 5 + i * alt);
+      ObjectSetString(0, nm, OBJPROP_TEXT, L[i]);
+      ObjectSetString(0, nm, OBJPROP_FONT, "Consolas");
+      ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, InpFonte);
+      ObjectSetInteger(0, nm, OBJPROP_COLOR, i == 0 ? clrDodgerBlue : InpCorTexto);
+      ObjectSetInteger(0, nm, OBJPROP_BACK, false);
+      ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
+   }
+   ChartRedraw();
 }

@@ -249,3 +249,6 @@ Mão 50% / 100% / 200%, US$50 mil: **+US$64,4 mil (+128,7%, CAGR 8,7%/ano), PF 1
 | PF 2017-21 / 2022-26 | 1,11 / 1,22 | 1,10 / 1,21 | 1,14 / 1,31 | 1,17 / 1,39 |
 
 Quanto mais forte a faixa, maior o PF nas duas metades. A queda de 37% é alta demais com risco 1%. Preset novo `Teste5_FaixasF075`: a F com risco base 0,75% (0,375% / 0,75% / 1,5%), para ver a eficiência da F com queda perto da B.
+
+### Resultado no MT5: 1.12 Teste4_FaixasD (21/12/2026)
+Mão 50% / 100% / 150%, US$50 mil: +US$45,2 mil (+90,4%, CAGR 6,7%/ano), PF 1,263, queda 30,4% (patrimônio 31,6%). 2017-21 +US$10,4 mil (+20,9%), PF 1,14; 2022-26 +US$34,8 mil (+57,5%), PF 1,37. Lucro/queda 3,0: igual à faixa B na prática (B: +92,3%, queda 29,5%, 3,1), com 2017-21 pior. Não acrescenta. Falta o `Teste5_FaixasF075`.

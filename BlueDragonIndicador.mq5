@@ -1,5 +1,7 @@
 //+------------------------------------------------------------------+
-//| BlueDragonIndicador.mq5  (v1.03, 21/12/2026)                     |
+//| BlueDragonIndicador.mq5  (v1.04, 21/12/2026)                     |
+//| 1.04: quadro mais largo (o texto saía cortado no Mac); aviso de |
+//|       tempo errado em linha própria e em vermelho.               |
 //| 1.03: FVG em cores claras (verde-claro e rosa) e só os abertos por |
 //|       padrão (os preenchidos pesavam no gráfico).                |
 //| 1.02: áreas de FVG (vazio de 3 velas): abertas coloridas, as já |
@@ -22,8 +24,8 @@
 //| tem 2 posições, a aberta é do outro lado ou ainda corre risco.   |
 //+------------------------------------------------------------------+
 #property copyright   "Mesa de pesquisa de trading"
-#property version     "1.03"
-#property description "Blue Dragon Indicador 1.03: canal de 20 velas, EMA200, setas de entrada, stop/alvo, mão da 1.12 e áreas de FVG. Só mostra, não opera."
+#property version     "1.04"
+#property description "Blue Dragon Indicador 1.04: canal de 20 velas, EMA200, setas de entrada, stop/alvo, mão da 1.12 e áreas de FVG. Só mostra, não opera."
 #property indicator_chart_window
 #property indicator_buffers 6
 #property indicator_plots   5
@@ -116,7 +118,7 @@ int OnInit()
       Print("BlueDragonIndicador: não consegui criar o ATR ou a EMA.");
       return(INIT_FAILED);
    }
-   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.03 (" + (string)InpCanal + ")");
+   IndicatorSetString(INDICATOR_SHORTNAME, "Blue Dragon 1.04 (" + (string)InpCanal + ")");
    IndicatorSetInteger(INDICATOR_DIGITS, _Digits);
    return(INIT_SUCCEEDED);
 }
@@ -189,8 +191,8 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
 void Texto(int n, const datetime &time[], const double &close[])
 {
    int L = n - 2;                               // última vela fechada
-   string t = "Blue Dragon Indicador 1.03";
-   if(_Period != PERIOD_H4) t += "   (ATENÇÃO: o robô usa H4; este gráfico está em " + EnumToString(_Period) + ")";
+   string t = "Blue Dragon Indicador 1.04";
+   if(_Period != PERIOD_H4) t += "\n!! ATENÇÃO: gráfico em " + StringSubstr(EnumToString(_Period), 7) + ". O robô usa H4: estes sinais NÃO são os do robô.";
    t += "\nÚltima vela fechada: " + TimeToString(time[L], TIME_DATE | TIME_MINUTES) + "  fechamento " + Px(close[L]);
    // último sinal (vela fechada fora do canal), procurando para trás
    int ultimo = -1;
@@ -229,7 +231,12 @@ void Quadro(string t)
    int n = StringSplit(t, '\n', L);
    int maxc = 0;
    for(int i = 0; i < n; i++) maxc = MathMax(maxc, StringLen(L[i]));
-   int alt = (int)MathRound(InpFonte * 1.9), larg = (int)MathRound(maxc * InpFonte * 0.78) + 20, x0 = 10, y0 = 22;
+   // largura: mede o texto com a fonte do quadro; se a medida falhar, usa uma estimativa folgada
+   uint lw = 0, lh = 0, wmax = 0;
+   TextSetFont("Consolas", -InpFonte * 10);
+   for(int i = 0; i < n; i++) if(TextGetSize(L[i], lw, lh)) wmax = MathMax(wmax, lw);
+   int larg = (int)MathMax((double)wmax * 1.15, maxc * InpFonte * 1.0) + 24;
+   int alt = (int)MathRound(InpFonte * 1.9), x0 = 10, y0 = 22;
    bool direita = (InpCanto == CORNER_RIGHT_UPPER || InpCanto == CORNER_RIGHT_LOWER);
    bool baixo   = (InpCanto == CORNER_LEFT_LOWER || InpCanto == CORNER_RIGHT_LOWER);
    string fundo = PFX + "fundo";
@@ -257,7 +264,7 @@ void Quadro(string t)
       ObjectSetString(0, nm, OBJPROP_TEXT, L[i]);
       ObjectSetString(0, nm, OBJPROP_FONT, "Consolas");
       ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, InpFonte);
-      ObjectSetInteger(0, nm, OBJPROP_COLOR, i == 0 ? clrDodgerBlue : InpCorTexto);
+      ObjectSetInteger(0, nm, OBJPROP_COLOR, i == 0 ? clrDodgerBlue : (StringFind(L[i], "!!") == 0 ? clrTomato : InpCorTexto));
       ObjectSetInteger(0, nm, OBJPROP_BACK, false);
       ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);

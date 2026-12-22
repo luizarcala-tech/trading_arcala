@@ -1,10 +1,10 @@
 #!/bin/bash
-# Consolidador da Mesa no Mac (v1.00, 22/12/2026): junta os milhares de CSV de velas do ExportadorMesa em poucos
+# Consolidador da Mesa no Mac (v1.01, 22/12/2026): junta os milhares de CSV de velas do ExportadorMesa em poucos
 # arquivos compactados, que a atualização diária da Mesa lê do Google Drive. Só LÊ os CSV; não toca no MT5 nem na conta.
 # Uso: bash consolidar.sh "<.../Common/Files/MesaTrading>" "<.../Meu Drive/MesaTrading>"
 # Grava em <destino>/consolidado:
 #   mesa_d1_principais.csv.gz  D1 de todo o histórico dos ativos principais
-#   mesa_h4_principais.csv.gz  H4 de todo o histórico dos ativos principais
+#   mesa_h4_1..4.csv.gz        H4 de todo o histórico dos principais, em 4 partes (o conector do Drive só baixa até 10 MB)
 #   mesa_d1_todos.csv.gz       D1 de todos os ativos, ano atual e dois anteriores
 #   mesa_m5.csv.gz             M5 do ano atual dos ativos que a Mesa usa em M5
 #   consolidado.txt            quando rodou e quantos ativos entraram
@@ -12,7 +12,11 @@
 set -u
 ORIGEM="${1:?informe a pasta MesaTrading do MT5}/dados/barras"
 SAIDA="${2:?informe a pasta MesaTrading do Drive}/consolidado"
-PRINCIPAIS="XAUUSD XAGUSD XPTUSD XPDUSD Copper SpotCrude SpotBrent NatGas USDX US500 NAS100 US30 US2000 GER40 UK100 JPN225 HK50 AUS200 VIX EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD NZDUSD EURJPY GBPJPY AUDJPY EURGBP USDCNH USDMXN USDZAR USDBRL USDSEK USDNOK BTCUSD ETHUSD SOLUSD Coffee Sugar Cocoa Cotton Soybeans Corn Wheat USTN10YR-F TLT.US GDX.US"
+P1="XAUUSD XAGUSD XPTUSD XPDUSD Copper SpotCrude SpotBrent NatGas USDX"
+P2="US500 NAS100 US30 US2000 GER40 UK100 JPN225 HK50 AUS200 VIX USTN10YR-F TLT.US GDX.US"
+P3="EURUSD GBPUSD USDJPY USDCHF USDCAD AUDUSD NZDUSD EURJPY GBPJPY AUDJPY EURGBP USDCNH USDMXN USDZAR USDBRL USDSEK USDNOK"
+P4="BTCUSD ETHUSD SOLUSD Coffee Sugar Cocoa Cotton Soybeans Corn Wheat"
+PRINCIPAIS="$P1 $P2 $P3 $P4"
 M5="XAUUSD USDJPY XAGUSD NAS100 EURUSD"
 [ -d "$ORIGEM" ] || { echo "Não achei $ORIGEM"; exit 1; }
 mkdir -p "$SAIDA" || exit 1
@@ -35,9 +39,9 @@ gravar() {
 }
 por_ativo() { for a in $2; do for f in "$ORIGEM/$1"/*/"${a}_$1_"[0-9]*.csv; do [ -f "$f" ] && echo "$f"; done; done; }
 
-date '+%Y-%m-%d %H:%M:%S consolidar v1.00' > "$TMP/resumo"
+date '+%Y-%m-%d %H:%M:%S consolidar v1.01' > "$TMP/resumo"
 por_ativo D1 "$PRINCIPAIS" | juntar > "$TMP/x"; gravar mesa_d1_principais.csv.gz
-por_ativo H4 "$PRINCIPAIS" | juntar > "$TMP/x"; gravar mesa_h4_principais.csv.gz
+i=0; for g in "$P1" "$P2" "$P3" "$P4"; do i=$((i+1)); por_ativo H4 "$g" | juntar > "$TMP/x"; gravar mesa_h4_$i.csv.gz; done
 for a in $((ANO-2)) $((ANO-1)) $ANO; do find "$ORIGEM/D1/$a" -type f -name '*.csv' 2>/dev/null; done | juntar > "$TMP/x"; gravar mesa_d1_todos.csv.gz
 for a in $M5; do f="$ORIGEM/M5/$ANO/${a}_M5_$ANO.csv"; [ -f "$f" ] && echo "$f"; done | juntar > "$TMP/x"; gravar mesa_m5.csv.gz
 cat "$TMP/resumo" > "$SAIDA/consolidado.txt"

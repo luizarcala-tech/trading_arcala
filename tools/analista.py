@@ -90,6 +90,29 @@ def ler_csv(path):
         out.append(dict(t=dt, ev=g('evento'), lado=g('lado'), lote=num(g('lote')), preco=num(g('preco')),
                         saldo=num(g('saldo')), pat=num(g('patrimonio')),
                         det=sep.join(c[ix['detalhe']:]).strip() if 'detalhe' in ix else ''))
+    return so_conta(out)
+
+
+def so_conta(linhas):
+    """Tira os trechos do Testador que o robô (até a 1.13) gravava no mesmo CSV da conta: o horário
+    volta no tempo; o diário só recomeça quando o horário avança e o saldo é parecido."""
+    ut = us = None
+    fora = False
+    out = []
+    for r in linhas:
+        if ut and r['t'] < ut - timedelta(hours=2):
+            fora = True
+            continue
+        if fora:
+            if us and r['saldo'] > 0 and abs(r['saldo'] - us) > us * .2:
+                continue
+            fora = False
+        ut = r['t']
+        if r['saldo'] > 0:
+            us = r['saldo']
+        out.append(r)
+    if len(out) < len(linhas):
+        print(f'{len(linhas) - len(out)} linhas do Testador deixadas de fora do registro.')
     return out
 
 

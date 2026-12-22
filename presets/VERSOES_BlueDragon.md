@@ -1,12 +1,13 @@
 # Blue Dragon: histórico de versões
 
-Versão atual: **1.13** (21/12/2026) = a 1.12 com o painel ajustado para o Mac; regras e operações iguais. Na demo com o preset `Demo` (faixa F, risco base 0,75%). Os testes no MT5 abaixo, feitos com a 1.12, valem para a 1.13.
+Versão atual: **1.14** (22/12/2026) = a 1.12 com o painel ajustado para o Mac e o registro do Testador em arquivo separado; regras e operações iguais. Na demo com o preset `Demo` (faixa F, risco base 0,75%). Os testes no MT5 abaixo, feitos com a 1.12, valem para a 1.13.
 
 Regra: toda mudança no BlueDragon sobe a versão (`#property version`, `VERSAO`, cabeçalho) e ganha uma linha aqui.
 Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downloads levam a versão no nome.
 
 | Versão | Data | O que mudou |
 |---|---|---|
+| 1.14 | 22/12/2026 | Só o registro: no Testador o CSV vai para `Testador_BlueDragon_<conta>.csv`, para não misturar com o da conta. A Mesa e o analista ignoram as linhas de teste que já estavam no arquivo. Regras iguais. |
 | 1.13 | 21/12/2026 | Só visual: o painel mede a fonte de verdade (`TextGetSize`) para a altura das linhas, a largura do fundo e o tamanho dos botões. No Mac (MT5 com Wine) as letras saem maiores e as linhas ficavam umas sobre as outras. Regras, registro CSV e operações iguais à 1.12. |
 | 1.12 | 20/12/2026 | Mão pela força da tendência (`InpModoMao`): força = (fechamento da vela do sinal − EMA200 H4) / ATR(14), a favor do sinal (×−1 nas vendas). Abaixo de `InpMaoLimite1` (2 ATR) usa `InpMaoFracaPct` (75%) do risco, até `InpMaoLimite2` (5 ATR) `InpMaoMediaPct` (100%), acima `InpMaoFortePct` (150%). A posição somada continua com 50% sobre a mão da sua faixa. O registro da entrada ganha `mao N% forca X ATR` (a Mesa e o analista conferem o lote com a mão). Com `InpModoMao` = fixa é a 1.11. Presets da 1.11 em `presets/v1.11_arquivo/`. Não compilada ainda. Pesquisa em `/mnt/project-files/robos/pesquisas/Risco_Tendencia_e_Stop_BD_2026-12-20.md` |
 | 1.11 | 17/12/2026 | A 1.1 refeita com o histórico completo (2011-2026, sinais pelas velas H4 da corretora). Trava de lucro: quando uma vela fecha 1,25 vez o risco a favor, o stop sobe para a entrada + 0,5 vez o risco (`InpTravaR`, `InpTravaNivelR`). Risco da posição somada em % da primeira (`InpRiscoCamadaPct`, padrão 50). Padrões novos: `InpMaxPosicoes` 3 → 2 e `InpJuntarStops` ligado → desligado. Com 1 posição, trava 0 e juntar desligado = 1.0. Presets da 1.1 em `presets/v1.10_arquivo/`. Não compilada ainda. Pesquisa em `tools/pesquisa_bluedragon_111.py` |

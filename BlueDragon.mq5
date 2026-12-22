@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| BlueDragon.mq5  (v1.13)                                          |
+//| BlueDragon.mq5  (v1.14)                                          |
 //| Robô próprio da Mesa para ouro (XAUUSD). O oposto do RedDragon:  |
 //| segue a tendência, corta a perda cedo e deixa o ganho correr.    |
 //|                                                                  |
@@ -39,6 +39,9 @@
 //|   2019-2026: 1.0 +46% (queda 21%); 1.11 +67% (queda 16%)         |
 //|  O Testador do MT5 é quem decide. Ainda não compilada.           |
 //+------------------------------------------------------------------+
+// VERSÃO 1.14 (22/12/2026, só o registro; regras e operações iguais à 1.13)
+//  - No Testador o CSV vai para Testador_BlueDragon_<conta>.csv; antes os testes entravam no
+//    mesmo arquivo da demo e a Mesa contava as operações de teste como se fossem da conta.
 // VERSÃO 1.13 (21/12/2026, só visual; regras e operações iguais à 1.12)
 //  - Painel: altura das linhas, largura do fundo e dos botões medidas com a fonte real (TextGetSize).
 //    No Mac (MT5 com Wine) as letras saem maiores e as linhas ficavam umas por cima das outras.
@@ -72,8 +75,8 @@
 //   - InpAvisoLote: avisa na tela quando o lote calculado fica abaixo do mínimo da corretora.
 //  NÃO levou da 0.11/0.12: stop móvel ligado, filtro EMA200, meta do dia (pioraram no Testador).
 #property copyright "Mesa de pesquisa de trading"
-#property version   "1.13"
-#property description "Blue Dragon 1.13: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro, até 2 posições a favor e mão maior quando a tendência está forte."
+#property version   "1.14"
+#property description "Blue Dragon 1.14: rompimento a favor da tendência com stop, alvo 3x, zero a zero, trava de lucro, até 2 posições a favor e mão maior quando a tendência está forte."
 
 #include <Trade\Trade.mqh>
 
@@ -154,7 +157,7 @@ input int    InpPainelY           = 25;    // Distância do topo (pixels)
 input bool   InpRegistroCSV       = true;  // Gravar cada ação em CSV
 
 #define PFX "BLUE_"
-#define VERSAO "1.13"
+#define VERSAO "1.14"
 
 CTrade   trade;
 int      hATR = INVALID_HANDLE;
@@ -190,7 +193,8 @@ void Registrar(string evento, int lado, double lote, double preco, string detalh
    string ladoTxt = (lado == 0) ? "compra" : (lado == 1 ? "venda" : "-");
    PrintFormat("BlueDragon: %s %s %.2f @ %s %s", evento, ladoTxt, lote, DoubleToString(preco, _Digits), detalhe);
    if(!InpRegistroCSV) return;
-   string nome = "MesaTrading\\BlueDragon_" + (string)AccountInfoInteger(ACCOUNT_LOGIN) + ".csv";
+   string prefixo = MQLInfoInteger(MQL_TESTER) ? "Testador_BlueDragon_" : "BlueDragon_";
+   string nome = "MesaTrading\\" + prefixo + (string)AccountInfoInteger(ACCOUNT_LOGIN) + ".csv";
    int h = FileOpen(nome, FILE_READ | FILE_WRITE | FILE_CSV | FILE_ANSI | FILE_COMMON | FILE_SHARE_READ, ';');
    if(h == INVALID_HANDLE) return;
    if(FileSize(h) == 0)

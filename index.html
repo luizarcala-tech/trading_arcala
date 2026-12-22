@@ -396,7 +396,7 @@ nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0}
 </section>
 <section class="w">
   <h2>O método do Blue Dragon em outros ativos</h2>
-  <p class="mut sm">As regras da 1.0 (canal de 20 velas H4, stop de 2 ATR, alvo de 3 vezes o stop, zero a zero em 1), iguais para todos, sem ajuste, nas velas da sua corretora, com spread e comissão estimada e sem swap. "Sorteio" é o que entradas ao acaso renderiam com a mesma saída. "Pista": ganha nas duas metades, PF de 1,2 ou mais, mas não se separa da sorte quando se contam os 31 ativos testados.</p>
+  <p class="mut sm">As regras da 1.0 (canal de 20 velas H4, stop de 2 ATR, alvo de 3 vezes o stop, zero a zero em 1), iguais para todos, sem ajuste, nas velas da sua corretora, com spread e comissão estimada e sem swap. "Sorteio" é o que entradas ao acaso renderiam com a mesma saída. "Pista": ganha nas duas metades, PF de 1,2 ou mais, mas não se separa da sorte quando se contam os <span id="labNA">vários</span> ativos testados.</p>
   <div id="lbAt" class="scroll"></div>
 </section>
 </div>
@@ -1509,7 +1509,7 @@ $('lbE').innerHTML=Object.entries(LABE).map(([k,e])=>`<option value="${k}">${e.n
 $('lbHist').onclick=e=>{const b=e.target.closest('[data-lbr]');if(!b)return;const x=LT.get()[+b.dataset.lbr];if(x){$('lbT').value=x.t||'';labForm(labRegra(x.r));$('lbForm').scrollIntoView({behavior:'smooth',block:'start'})}};
 $('rkP').oninput=rkUI;$('rkOut').onclick=e=>{const b=e.target.closest('[data-rkx]');if(!b)return;const m=JSON.parse(localStorage.getItem('mesa.risco')||'[]');m.splice(+b.dataset.rkx,1);localStorage.setItem('mesa.risco',JSON.stringify(m));rkUI()};
 $('rkAdd').onclick=()=>{const v=k=>+$(k).value,o={robo:'Simulada',s:'XAUUSD',d:+$('rkD').value,lote:v('rkLote'),e:v('rkE'),sl:v('rkSl')};if(!(o.lote>0)||!(o.e>0)){$('rkMsg').textContent='Informe lote e preço de entrada.';return}if(o.sl&&(o.e-o.sl)*o.d<=0){$('rkMsg').textContent='O stop está do lado errado da entrada.';return}let m=[];try{m=JSON.parse(localStorage.getItem('mesa.risco')||'[]')}catch(e){}m.push(o);localStorage.setItem('mesa.risco',JSON.stringify(m));$('rkMsg').textContent='';rkUI()};
-Promise.all(['radar','estresse','bd_ativos','ouro_h4'].map(f=>jsonDe('data/'+f+'.json'))).then(([r,e,b,o])=>{MK.r=r;MK.e=e;MK.b=b;if(o)labCarregar(o);if(!r)$('mkBase').textContent='Não consegui carregar data/radar.json.';refresh();if(!r)$('mkRes').innerHTML=''});
+Promise.all(['radar','estresse','bd_ativos','ouro_h4'].map(f=>jsonDe('data/'+f+'.json'))).then(([r,e,b,o])=>{MK.r=r;MK.e=e;MK.b=b;if(b&&b.ativos)$('labNA').textContent=b.ativos.length;if(o)labCarregar(o);if(!r)$('mkBase').textContent='Não consegui carregar data/radar.json.';refresh();if(!r)$('mkRes').innerHTML=''});
 $('rbClr').onclick=()=>{try{localStorage.removeItem('mesa.res')}catch(e){}rbResultados();tabs()};
 $('oF').onchange=e=>{const f=e.target.files[0];if(f)readTxt(f).then(importOrders);e.target.value=''};
 ['rP','rS','rA'].forEach(k=>$(k).onchange=resultados);$('rB').onchange=()=>{const v=+$('rB').value;ST.config.bench=v>0?v:null;saveConf();resultados()};

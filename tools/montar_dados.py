@@ -137,7 +137,7 @@ def delta_consolidado(gz):
             G.setdefault(c[0], {})[c[1] + ' ' + c[2]] = c[3:8]
     main_ = next(s for s in G if norm(s) == 'XAUUSD')
     guias = [s for s in G if s != main_]
-    ts = sorted(G[main_])[:-1]      # a última pode estar em formação
+    ts = sorted(G[main_])           # o ExportadorMesa só grava velas fechadas
     p = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False)
     p.write('\t'.join(['time'] + [main_ + k for k in ('_O', '_H', '_L', '_C', '_S')] + guias) + '\n')
     for t in ts:

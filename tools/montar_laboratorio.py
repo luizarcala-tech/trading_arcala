@@ -32,11 +32,10 @@ def main():
     h = velas(sys.argv[1] if len(sys.argv) > 1 else None)
     h = h[~h.index.duplicated()].sort_index()
     t0 = pd.Timestamp('2011-01-01')
-    u, h = h.iloc[-1], h[:-1]     # a última vela pode estar em formação: vai separada, em 'ab', e não entra nos testes
-    ab = [int((u.name - t0).total_seconds() // 3600)] + [int(round(u[k] * 100)) for k in ('open', 'high', 'low', 'close')]
+    # o ExportadorMesa só grava velas fechadas, então a última também vale
     cent = lambda s: (s * 100).round().astype(int).tolist()
     json.dump(dict(v='1.00', ativo='XAUUSD', t0='2011-01-01T00:00:00', t=((h.index - t0).total_seconds() // 3600).astype(int).tolist(),
-                   o=cent(h.open), h=cent(h.high), l=cent(h.low), c=cent(h.close), ab=ab),
+                   o=cent(h.open), h=cent(h.high), l=cent(h.low), c=cent(h.close)),
               open(os.path.join(RAIZ, 'data', 'ouro_h4.json'), 'w'), separators=(',', ':'))
     d = ohlc(h, '1D')
     d = d[d.index.dayofweek < 5]

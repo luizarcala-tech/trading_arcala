@@ -206,6 +206,17 @@ def velas_h4(precos_path):
         cur['h'] = max(cur['h'], hi); cur['l'] = min(cur['l'], lo); cur['c'] = c; cur['n'] += 1
     if out and out[-1]['n'] * 5 < 240 - 5:
         out.pop()  # vela em formação
+    # velas H4 da própria corretora (tools/montar_laboratorio.py), quando vão além do M5; 'ab' é a vela ainda em formação
+    h4 = os.path.join(os.path.dirname(precos_path), 'ouro_h4.json')
+    if os.path.exists(h4):
+        d = json.load(open(h4)); t0 = datetime.fromisoformat(d['t0'])
+        L = list(zip(d['t'], d['o'], d['h'], d['l'], d['c']))[-3000:] + ([d['ab']] if 'ab' in d else [])
+        N = []
+        for x in L:
+            t = t0 + timedelta(hours=x[0])
+            N.append(dict(k=t.strftime('%Y-%m-%dT%H'), t=t, o=x[1] / 100, h=x[2] / 100, l=x[3] / 100, c=x[4] / 100, n=48))
+        if not out or N[-1]['t'] > out[-1]['t']:
+            out = N
     tr = [b['h'] - b['l'] if i == 0 else max(b['h'], out[i - 1]['c']) - min(b['l'], out[i - 1]['c']) for i, b in enumerate(out)]
     for i, b in enumerate(out):
         if i >= REGRA['atr'] - 1:
@@ -526,7 +537,7 @@ def main():
             partes.append(txt)
             resumos.append(resumo)
     hoje = datetime.strptime(a.fim, '%Y-%m-%d') if a.fim else datetime.now()
-    topo = ('# Analista semanal dos robôs da Mesa, %s\n\n%d seção(ões): %s.\n\n'
+    topo = ('# Analista dos robôs da Mesa, %s\n\n%d seção(ões): %s.\n\n'
             'Sugestão é só proposta: antes de virar versão, ela é testada no histórico e fora da amostra, e você aprova.\n\n'
             % (hoje.strftime('%d/%m/%Y'), len(partes), ', '.join(sorted({x['robo'] for x in resumos}))))
     txt = topo + '\n---\n\n'.join(p.replace('\n# ', '\n## ').replace('\n## ', '\n### ') if False else p for p in partes)

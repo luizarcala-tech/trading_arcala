@@ -17,7 +17,9 @@ MetaTrader 5 (logado na demo) → exportar_mt5.py → XAUUSD_M15.csv → index.h
 
 1. **Robô no MT5:** copie `RoboMesa.mq5` para *Arquivo → Abrir pasta de dados → MQL5 → Experts*, compile no MetaEditor (F4, depois F7) e arraste *RoboMesa* para um gráfico. Ele só lê preços e grava, a cada 15 minutos, `mesa_ultimos_dias.csv` em `%APPDATA%\MetaQuotes\Terminal\Common\Files\MesaTrading`.
 2. **Google Drive para computador:** em *Preferências → Meu computador → Adicionar pasta*, escolha essa pasta `MesaTrading` e marque *Sincronizar com o Google Drive*.
-3. Todo dia às 6:43 o Claude lê o arquivo no seu Drive, acrescenta as barras novas em `data/mercado.json` e publica a Mesa.
+3. Todo dia às 6:43 o Claude lê os arquivos no seu Drive, atualiza os dados de `data/` e publica a Mesa.
+
+No Mac, quem grava os preços é o `ExportadorMesa.mq5`, e o `exportador/mac/consolidar.sh` junta tudo em poucos arquivos (`MesaTrading/consolidado`). Deles saem as abas **Mercado** (tendência, correlações, dias anormais) e **Laboratório** (teste de ideias no ouro, H4 de 2011 até hoje).
 
 ## Caminho mais fácil: sem Python
 

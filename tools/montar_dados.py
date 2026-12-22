@@ -127,15 +127,33 @@ def atualizar(delta_path, saida):
     print(f"{novas} barras novas; última {ultimo}")
     return novas
 
+def delta_consolidado(gz):
+    """Converte o mesa_m5.csv.gz do consolidar.sh no formato do RoboMesa, para usar o mesmo atualizar()."""
+    import gzip, tempfile
+    G = {}
+    with gzip.open(gz, 'rt') as f:
+        for l in f:
+            c = l.rstrip('\n').split('\t')
+            G.setdefault(c[0], {})[c[1] + ' ' + c[2]] = c[3:8]
+    main_ = next(s for s in G if norm(s) == 'XAUUSD')
+    guias = [s for s in G if s != main_]
+    ts = sorted(G[main_])[:-1]      # a última pode estar em formação
+    p = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False)
+    p.write('\t'.join(['time'] + [main_ + k for k in ('_O', '_H', '_L', '_C', '_S')] + guias) + '\n')
+    for t in ts:
+        p.write('\t'.join([t] + G[main_][t] + [G[g][t][3] if t in G[g] else '' for g in guias]) + '\n')
+    p.close()
+    return p.name
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('pasta')
     ap.add_argument('--principal', default='XAUUSD')
     ap.add_argument('--saida', default=os.path.join(os.path.dirname(__file__), '..', 'data', 'mercado.json'))
-    ap.add_argument('--atualizar', action='store_true', help='pasta = arquivo mesa_ultimos_dias.csv do RoboMesa')
+    ap.add_argument('--atualizar', action='store_true', help='pasta = mesa_ultimos_dias.csv do RoboMesa ou mesa_m5.csv.gz do consolidar.sh')
     a = ap.parse_args()
     if a.atualizar:
-        atualizar(a.pasta, a.saida)
+        atualizar(delta_consolidado(a.pasta) if a.pasta.endswith('.gz') else a.pasta, a.saida)
         return
     lst = [b for b in (barras(f) for f in sorted(glob.glob(os.path.join(a.pasta, '*')))) if b]
     d = dxy(lst)

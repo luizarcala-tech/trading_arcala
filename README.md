@@ -28,7 +28,7 @@ A Mesa está no ar em https://luizarcala-tech.github.io/trading_arcala/ e aceita
 - **Preços:** no MT5, *Exibir → Símbolos* (Ctrl+U), aba *Barras*. Escolha o ativo e o tempo gráfico (M5, M15 ou H1), clique em *Solicitar* e depois em *Exportar*. Repita para o ativo principal e cada ativo-guia. Na Mesa, em "Testar com seus próprios dados", selecione todos os arquivos de uma vez, confira o ativo principal e clique em *Montar*.
 - **Suas ordens:** na *Caixa de Ferramentas*, aba *Histórico*, botão direito, *Relatório*, salvar em HTML. Na Mesa: *Aprender → Importar minhas ordens*.
 
-- **Notícias reais:** já vêm dentro da Mesa, do calendário oficial do BLS (CPI e Payroll) e do Federal Reserve (FOMC). O fuso da corretora é estimado pelos próprios preços, a partir do salto na hora de cada notícia. Não precisa fazer nada.
+- **Notícias reais:** já vêm dentro da Mesa, do calendário oficial do BLS (CPI e Payroll), do BEA (PCE e PIB) e do Federal Reserve (FOMC). O fuso da corretora é estimado pelos próprios preços, a partir do salto na hora de cada notícia. Não precisa fazer nada.
 - **Opcional, calendário completo do MT5:** use o script `ExportarCalendario.mq5`, que não precisa de Python.
   1. No MT5: *Arquivo → Abrir pasta de dados → MQL5 → Scripts*. Copie o `ExportarCalendario.mq5` para lá.
   2. Abra o MetaEditor (F4), abra o arquivo e clique em *Compilar* (F7).

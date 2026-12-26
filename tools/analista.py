@@ -483,6 +483,17 @@ def secao_excel(rid, xs, cad, raiz):
         sug.append('%d operações: amostra pequena, não mudar parâmetros ainda.' % sm['ops'])
     if cmp_.get('pct') is not None and cmp_['n'] >= 20 and cmp_['pct'] < 5:
         sug.append('Resultado entre os 5%% piores esperados: refazer a pesquisa com dados recentes antes de decidir.')
+    if not (r and r.get('familia') == 'grade'):
+        vistos, dup = {}, []
+        for o in xs:
+            k = (o['t0'], o['lado'], o.get('ativo'))
+            if o['t0'] and k in vistos:
+                dup.append(o)
+            vistos[k] = o
+        if dup:
+            sug.insert(0, 'ALERTA: %d entrada(s) duplicada(s) no mesmo segundo (%s). Provável robô ligado em dois gráficos: '
+                       'o risco da operação dobra. Deixe o robô em um gráfico só.' % (
+                           len(dup), ', '.join(o['t0'].strftime('%d/%m %H:%M') for o in dup)))
     if sm['nR'] < sm['ops']:
         sug.append('%d operações sem stop na ordem: confira se o robô grava o stop (padrão da Mesa).' % (sm['ops'] - sm['nR']))
     L += ['', '## Sugestões (só propostas)', ''] + ['%d. %s' % (k, x) for k, x in enumerate(sug, 1)] + (['Nenhuma.'] if not sug else [])

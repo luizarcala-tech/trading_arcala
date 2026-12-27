@@ -17,6 +17,21 @@ Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downlo
 | 0.11 | 16/12/2026 | Tamanho da operação por risco %, por alvo em US$ ou por alvo em % (`InpModoTamanho`); meta do dia em % ou US$ (fecha e pausa até o dia seguinte; desligada por padrão porque piorou os testes); perda e meta do dia medidas sobre o patrimônio do início do dia; filtro EMA200 do H4 ligado; stop móvel de 4 ATR depois do zero a zero ligado; zero a zero cobre o swap já pago; botão Retomar libera a meta/perda do dia; painel mais largo. Presets `Padrao`, `AlvoUSD`, `MetaDia`, `Conservador`, `Classico010`. Pesquisa em `tools/pesquisa_bluedragon_011.py` |
 | 0.10 | 16/12/2026 | Primeira versão: rompimento do canal de 20 velas H4, stop 2 ATR, alvo 3x o stop, zero a zero em 1x o risco, stop móvel opcional, lote pelo risco (1%), travas, painel e CSV. Compilou e rodou no Testador do usuário (01/11 a 15/12/2026: 9 operações, fator de lucro 1,19, +1,0%) |
 
+## 1.14 com ticks reais (27/12/2026)
+
+XAUUSD H4, 28/08 a 25/12/2026, US$50 mil, preset Demo, conta sem swap no dia do teste. Arquivos em `testes_BlueDragon/`.
+
+| Modelo | Lucro | Fator de lucro | Queda do patrimônio | Operações |
+|---|---|---|---|---|
+| Ticks reais | US$1.346,15 | 1,40 | 4,79% | 25 |
+| Ticks reais com atraso aleatório | US$1.166,66 | 1,33 | 4,81% | 26 |
+| Ticks gerados | US$1.368,86 | 1,41 | 4,81% | 25 |
+| 1 minute OHLC | US$1.371,82 | 1,41 | 4,81% | 25 |
+
+- As 25 operações são as mesmas nos três modelos sem atraso. Nos ticks reais, stops e alvos saíram em média US$0,29 por onça pior que o pedido (máximo US$2,81).
+- Conclusão: a execução não derruba o robô, como derrubou o Blue Hawk. São 25 operações em quatro meses: não prova o lucro. Quatro alvos somam US$3.963; o resto perdeu US$2.617.
+- Com as taxas de swap dos testes antigos o lucro nos ticks reais iria a US$1.417, porque o período foi quase todo de vendas. No teste longo o swap pesa contra (+182% sem, +96% com).
+
 ## Como usar (resumo)
 
 1. Copie `BlueDragon_v1.10.mq5` para `MQL5\Experts` (Arquivo → Abrir pasta de dados), abra no MetaEditor e compile (F7).

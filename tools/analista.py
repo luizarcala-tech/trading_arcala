@@ -291,6 +291,77 @@ def conferir(o, B):
     return c
 
 
+OB = dict(dist=6.0, validade=100, perna=2.0, fractal=3)   # filtro de order block em observação (26/12/2026)
+
+
+def ob_a_frente(V, d, atr):
+    """Distância (em ATR) até o order block contrário mais perto à frente, visto no fechamento da última vela de V; None se
+    não houver. Mesma regra "bos" de tools/pesquisa_orderblock.py e do BlueDragon 1.15 de teste."""
+    s = -1 if d > 0 else 1                       # compra: vira os preços, para o contrário ser sempre "de alta"
+    o = [b['o'] * s for b in V]; c = [b['c'] * s for b in V]
+    h = [max(b['h'] * s, b['l'] * s) for b in V]; l = [min(b['h'] * s, b['l'] * s) for b in V]
+    n, k, p = len(V), OB['fractal'], 14
+    topo, usado, melhor = None, set(), None
+    for t in range(p + 2 * k + 2, n):
+        j = t - k - 1
+        if h[j] == max(h[j - k:j + k + 1]):
+            topo = j
+        if topo is None or c[t] <= h[topo]:
+            continue
+        g = min(range(topo, t + 1), key=lambda q: l[q])
+        topo = None
+        tr = sum(max(h[q] - l[q], abs(h[q] - c[q - 1]), abs(l[q] - c[q - 1])) for q in range(t - p + 1, t + 1)) / p
+        if tr <= 0 or c[t] - l[g] < OB['perna'] * tr:
+            continue
+        ob = next((q for q in range(g, max(g - 10, 0), -1) if c[q] < o[q]), None)
+        if ob is None or ob == t or ob in usado:
+            continue
+        usado.add(ob)
+        if c[t] <= h[ob] or n - 1 - t >= OB['validade'] or min(l[t + 1:], default=h[ob] + 1) <= h[ob] or c[-1] < h[ob]:
+            continue
+        x = (c[-1] - h[ob]) / atr
+        melhor = x if melhor is None else min(melhor, x)
+    return melhor
+
+
+def observar_ob(ops, B):
+    """Anota em cada operação se o filtro teria evitado a entrada: o['ob'] = True, False ou None (sem velas para conferir)."""
+    idx = {b['k']: i for i, b in enumerate(B)}
+    for o in ops:
+        j = idx.get(o['t'].strftime('%Y-%m-%dT') + '%02d' % (o['t'].hour - o['t'].hour % 4), -1)
+        o['ob'] = o['ob_dist'] = None
+        if j >= 600 and B[j - 1].get('atr'):
+            o['ob_dist'] = ob_a_frente(B[j - 600:j], o['d'], B[j - 1]['atr'])
+            o['ob'] = o['ob_dist'] is not None and o['ob_dist'] <= OB['dist']
+
+
+def secao_ob(ops, semana_ini):
+    L = ['', '## Filtro de order block em observação (não muda o robô)', '',
+         'O que teria acontecido se o robô não entrasse com um order block contrário do H4 a até %.0f ATR à frente.' % OB['dist'], '']
+    sem = [o for o in ops if o['t'] >= semana_ini]
+    if sem:
+        L += ['| Entrada da semana | Lado | O filtro | Resultado |', '|---|---|---|---|']
+        for o in sem:
+            dec = 'sem velas para conferir' if o['ob'] is None else \
+                'EVITARIA (zona a %.1f ATR)' % o['ob_dist'] if o['ob'] else \
+                'deixaria entrar' + (' (zona a %.1f ATR)' % o['ob_dist'] if o['ob_dist'] is not None else ' (sem zona à frente)')
+            L.append('| %s | %s | %s | %s |' % (o['t'].strftime('%d/%m %H:%M'), 'compra' if o['d'] > 0 else 'venda', dec,
+                                               'US$ %s (%s R)' % (f2(o['liq'], 0), f2(o['R'])) if o['t1'] else 'aberta'))
+    else:
+        L.append('Nenhuma entrada nesta semana.')
+    soma = {}
+    for k in (True, False):
+        x = [o for o in ops if o['t1'] and o['ob'] is k and o['R'] == o['R']]
+        soma[k] = (len(x), sum(o['R'] for o in x), sum(o['liq'] for o in x))
+    fora = sum(1 for o in ops if o['ob'] is None)
+    L += ['', '| Desde o começo do registro | Operações fechadas | Soma em R | US$ |', '|---|---|---|---|',
+          '| O filtro teria evitado | %d | %+.2f | %+.0f |' % soma[True], '| O filtro teria deixado | %d | %+.2f | %+.0f |' % soma[False], '',
+          'Soma negativa na primeira linha = o filtro teria ajudado.%s Conta simples: sem uma entrada, o robô às vezes abriria outra '
+          'depois, e isso não está aqui. Só vale avaliar com %d ou mais operações.' % (
+              ' %d operação(ões) sem velas para conferir ficaram fora.' % fora if fora else '', AMOSTRA_MIN)]
+    return L, dict(evitadas=soma[True][0], evitadas_R=soma[True][1], deixadas=soma[False][0], deixadas_R=soma[False][1], sem_velas=fora)
+
+
 def maior_sequencia_perdas(rs):
     m = s = 0
     for r in rs:
@@ -439,6 +510,11 @@ def relatorio(R, ops, B, ref, fim):
                 ' | '.join('%s %s' % (ic[c[k][0]], c[k][1]) for k in ('regra', 'stop', 'zero', 'lote', 'slip', 'swap'))))
     else:
         L.append('Nenhuma operação nesta semana. Normal: o robô faz ~4 por mês e pode ficar semanas sem sinal.')
+    obs = None
+    if ROBO['id'] == 'bluedragon':
+        observar_ob(ops, B)
+        LO, obs = secao_ob(ops, semana_ini)
+        L += LO
     L += ['', '## Sugestões (só propostas; nada muda no robô sem teste e sem sua aprovação)', '']
     for i, (t, txt, tst) in enumerate(sug, 1):
         L.append('%d. **%s.** %s%s' % (i, t, txt, (' ' + tst) if tst else ''))
@@ -447,7 +523,7 @@ def relatorio(R, ops, B, ref, fim):
     L += ['', 'Isto não é recomendação de investimento. O passado não garante o futuro.']
     resumo = dict(data=fim.strftime('%Y-%m-%d'), ops=len(fechadas), abertas=len(ops) - len(fechadas), resultado=fim_s - ini,
                   queda=dd, pior_dia=pior_dia, alertas=alertas, sugestoes=[s[0] for s in sug],
-                  R_medio=cmp_.get('R'), percentil=cmp_.get('pct'))
+                  R_medio=cmp_.get('R'), percentil=cmp_.get('pct'), order_block=obs)
     txt = re.sub(r'(?<=\d)\.(?=\d)', ',', '\n'.join(L) + '\n')  # números no formato brasileiro
     txt = txt.replace(nome_robo().replace('.', ','), nome_robo())
     return txt, resumo

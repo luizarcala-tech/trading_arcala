@@ -1,4 +1,4 @@
-"""Radar da Mesa (v1.01, 25/12/2026): tendência, correlações e dias anormais, a partir de velas D1.
+"""Radar da Mesa (v1.02, 27/12/2026): tendência, correlações e dias anormais, a partir de velas D1.
 
 Uso:
   python3 tools/radar.py ENTRADA [ENTRADA ...] [--saida data/radar.json]
@@ -12,14 +12,15 @@ O que calcula, só com velas D1 FECHADAS (a do dia corrente do servidor fica de 
   acaso explica: diferença das transformadas de Fisher acima de 2,6 erros-padrão E de 0,30 em módulo;
 - dia anormal: movimento do dia, volatilidade, spread e gap comparados com o próprio histórico do ativo.
 Ficam fora do ranking e dos alertas (velho=1, com o motivo em `mot`), porque a régua em ATR não vale para eles:
-- parado: sem vela nova há mais de 4 dias;
+- parado: sem vela nova há mais de 4 dias em relação ao seu grupo. O iMac atualiza todo dia só os principais
+  (arquivo mesa_d1_principais); os demais são comparados com a data mais comum entre eles (`base2`);
 - travado: quase sem variação (ação em processo de compra, por exemplo), o ATR perto de zero infla a força;
 - salto: abriu 45% abaixo ou 80% acima do fechamento anterior no último ano, ou mais de 5 vezes em
   qualquer ponto das 800 velas (em geral desdobramento ou mudança de unidade sem ajuste).
 A versão "-24" de uma ação (negociada 24 h) é descartada quando a ação normal também veio.
 Só preços públicos entram no radar.json (o repositório é público). Nada aqui prevê preço.
 """
-import argparse, csv, glob, gzip, json, math, os, re, time
+import argparse, collections, csv, glob, gzip, json, math, os, re, time
 from datetime import datetime, timedelta, timezone
 import numpy as np
 
@@ -195,9 +196,14 @@ def main():
     if not ativos:
         raise SystemExit('nenhum ativo com histórico suficiente; radar.json não foi alterado')
     base = max(r['d'] for r in ativos)
-    lim = (datetime.fromisoformat(base) - timedelta(days=4)).strftime('%Y-%m-%d')
+    menos4 = lambda d: (datetime.fromisoformat(d) - timedelta(days=4)).strftime('%Y-%m-%d')
+    pr = set(ler([e for e in a.entradas if 'principais' in os.path.basename(e)]))
+    outros = [r['d'] for r in ativos if r['s'] not in pr]
+    base2 = collections.Counter(outros).most_common(1)[0][0] if pr and outros else base
     for r in ativos:
-        if r['d'] < lim:
+        if r['d'] < menos4(base):   # alerta de dia anormal só com vela recente
+            r.pop('an', None)
+        if r['d'] < menos4(base if r['s'] in pr else base2):
             r['mot'] = 'parado'
         if 'mot' in r:        # fica marcado e não entra no ranking nem em alerta de dia anormal
             r['velho'] = 1
@@ -217,7 +223,7 @@ def main():
             if abs(z) > 2.6 and abs(x - y) >= .3 and max(abs(x), abs(y)) >= .25:
                 mud.append(dict(a=nomes[j], b=nomes[i], r60=x, r250=y, z=round(z, 1)))
     mud.sort(key=lambda m: -abs(m['z']))
-    out = dict(v='1.01', at=int(time.time() * 1000), base=base, ativos=ativos, curtos=sorted(curtos),
+    out = dict(v='1.02', at=int(time.time() * 1000), base=base, base2=base2, n2=len(outros) if pr else 0, ativos=ativos, curtos=sorted(curtos),
                corr=dict(nomes=nomes, r60=c60, r250=c250, pares=len(nomes) * (len(nomes) - 1) // 2, mudou=mud))
     json.dump(out, open(a.saida, 'w'), separators=(',', ':'), ensure_ascii=False)
     print('%d ativos até %s (%d fora do ranking), %d com pouco histórico; %d pares mudaram; %d em dia anormal' % (

@@ -193,6 +193,40 @@
    "pesquisa": [
     "tools/pesquisa_blueeagle.py"
    ]
+  },
+  {
+   "id": "bluehawk",
+   "nome": "Blue Hawk",
+   "versao": "0.10",
+   "arquivo": "BlueHawk.mq5",
+   "magic": 20261227,
+   "csv": "BlueHawk_",
+   "ativo": "XAUUSD",
+   "tempo": "H1",
+   "estilo": "Rompimento de topo e fundo de swing com ordens stop e saída rápida (nome provisório)",
+   "familia": "rompimento_swing",
+   "fase": "reprovado",
+   "proximo": "Testador, 28/08 a 25/12/2026 com ticks reais: as 4 variantes perderam (fator de lucro 0,62 a 0,91). Em 2018-ago/2026 com ticks gerados ganharam (1,23 a 1,60), mas a execução é irreal e não passam com US$0,50 por onça a mais de custo. Só volta com outra forma de entrar, testada com ticks reais.",
+   "regras": {
+    "tipo": "rompimento_swing",
+    "pivo": 10,
+    "olhar": 200,
+    "atr": 14,
+    "stop_atr": 1,
+    "alvo_atr": 3,
+    "trail_inicio_atr": 0.25,
+    "trail_dist_atr": 0.25,
+    "max_pos": 1
+   },
+   "risco_pct": 0.5,
+   "limites": {
+    "queda_pct": 15,
+    "perda_dia_pct": 3
+   },
+   "pesquisa": [
+    "tools/pesquisa_swing.py",
+    "presets/VERSOES_BlueHawk.md"
+   ]
   }
  ]
 }

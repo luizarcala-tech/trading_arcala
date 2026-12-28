@@ -17,6 +17,21 @@ Cópias de cada versão ficam na pasta do projeto em `robos/versoes/`. Os downlo
 | 0.11 | 16/12/2026 | Tamanho da operação por risco %, por alvo em US$ ou por alvo em % (`InpModoTamanho`); meta do dia em % ou US$ (fecha e pausa até o dia seguinte; desligada por padrão porque piorou os testes); perda e meta do dia medidas sobre o patrimônio do início do dia; filtro EMA200 do H4 ligado; stop móvel de 4 ATR depois do zero a zero ligado; zero a zero cobre o swap já pago; botão Retomar libera a meta/perda do dia; painel mais largo. Presets `Padrao`, `AlvoUSD`, `MetaDia`, `Conservador`, `Classico010`. Pesquisa em `tools/pesquisa_bluedragon_011.py` |
 | 0.10 | 16/12/2026 | Primeira versão: rompimento do canal de 20 velas H4, stop 2 ATR, alvo 3x o stop, zero a zero em 1x o risco, stop móvel opcional, lote pelo risco (1%), travas, painel e CSV. Compilou e rodou no Testador do usuário (01/11 a 15/12/2026: 9 operações, fator de lucro 1,19, +1,0%) |
 
+## 1.14: teste de robustez (28/12/2026)
+
+Os 6 testes de `tools/robustez_bd.py`, com a régua escrita antes de rodar (simulação 2011-2026 e operações do Testador 2017-2026, preset Demo):
+
+| Teste | Resultado | Veredito |
+|---|---|---|
+| Walk-forward (treino 4 anos, prova 1 ano) | 8 de 11 anos no lucro, 4,8% ao ano, 51% do treino (33% a 47% com outros treinos) | No limite |
+| Monte Carlo | 2,4% de chance de prejuízo, queda do pior 5% = 30% | Passou |
+| Parâmetro (todos até ±20%) | 1.000 de 1.000 lucram, mediana 6,5% ao ano contra 9,3% | Passou |
+| Preço (ruído de 10% do ATR) | 100% lucram, mediana 5,8% ao ano; 1 hora de diferença na vela H4 derruba para 3,6% a 3,9% | Passou |
+| Só entrada | ganha de 99,6% das entradas sorteadas com a saída do robô; 48% a 93% sem stop nem alvo | No limite |
+| Só saída | ganha de 98,4% das saídas sorteadas | Passou |
+
+Expectativa realista: 5% a 6,5% ao ano, com queda de 30% dentro do normal. Nada muda no robô.
+
 ## 1.14 com ticks reais (27/12/2026)
 
 XAUUSD H4, 28/08 a 25/12/2026, US$50 mil, preset Demo, conta sem swap no dia do teste. Arquivos em `testes_BlueDragon/`.

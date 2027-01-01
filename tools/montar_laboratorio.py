@@ -4,7 +4,7 @@ Uso: python3 tools/montar_laboratorio.py [mesa_h4_1.csv.gz]
 Grava:
   data/ouro_h4.json   velas H4 do XAUUSD em hora do servidor, de mai/2011 até a última vela fechada.
                       Até fev/2016 montadas do M5 (Dukascopy); depois, as velas H4 da corretora.
-  data/estresse.json  os piores e os melhores dias do ouro e os dias de CPI, Payroll e FOMC de 2026, em %.
+  data/estresse.json  os piores e os melhores dias do ouro e os dias de CPI, Payroll e FOMC do OFFCAL (desde 2026), em %.
 O argumento opcional (saída do consolidar.sh) acrescenta as velas H4 mais novas do XAUUSD.
 """
 import gzip, json, os, re, sys
@@ -42,7 +42,7 @@ def main():
     pc = d.close.shift(1)
     x = pd.DataFrame(dict(f=(d.close / pc - 1) * 100, lo=(d.low / pc - 1) * 100, hi=(d.high / pc - 1) * 100)).dropna()
     lin = lambda q, tipo=None: [dict(d=str(i.date()), f=round(r.f, 2), lo=round(r.lo, 2), hi=round(r.hi, 2), **({'t': tipo[i]} if tipo else {})) for i, r in q.iterrows()]
-    off = dict(re.findall(r"\['(2026-\d\d-\d\d)T[\d:]+','(\w+)'\]", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()))
+    off = dict(re.findall(r"\['(20\d\d-\d\d-\d\d)T[\d:]+','(\w+)'\]", open(os.path.join(RAIZ, 'index.html'), encoding='utf-8').read()))
     ev = x[[str(i.date()) in off for i in x.index]]
     json.dump(dict(v='1.00', de=str(x.index[0].date()), ate=str(x.index[-1].date()), n=len(x),
                    piores=lin(x.nsmallest(8, 'f')), melhores=lin(x.nlargest(8, 'f')),
